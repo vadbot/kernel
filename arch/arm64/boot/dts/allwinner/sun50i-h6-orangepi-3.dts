@@ -128,6 +128,10 @@
 	status = "okay";
 };
 
+&i2s1 {
+	status = "okay";
+};
+
 &hdmi {
 	status = "okay";
 };
@@ -153,10 +157,6 @@
 	phy-io-supply = <&reg_gmac_2v5>;
 	allwinner,rx-delay-ps = <200>;
 	allwinner,tx-delay-ps = <200>;
-	status = "okay";
-};
-
-&i2s1 {
 	status = "okay";
 };
 

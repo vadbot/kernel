@@ -993,6 +993,21 @@ retry_get_irq_gpio:
 
 	ts->gpiod_int = gpiod;
 
+	/*
+	 * On the OF path only an "interrupts" property populates
+	 * ts->client->irq. Boards that describe the interrupt with
+	 * "interrupt-gpios" leave it zero and would otherwise fall back to
+	 * polling mode. Derive the IRQ from the INT GPIO when it resolves to
+	 * a valid IRQ; if it does not (no to_irq / no CONFIG_GPIOLIB_IRQCHIP)
+	 * leave ts->client->irq zero so the polling fallback is used.
+	 */
+	if (!ts->client->irq && ts->gpiod_int) {
+		int irq = gpiod_to_irq(ts->gpiod_int);
+
+		if (irq > 0)
+			ts->client->irq = irq;
+	}
+
 	/* Get the reset line GPIO pin number */
 	gpiod = devm_gpiod_get_optional(dev, GOODIX_GPIO_RST_NAME, GPIOD_ASIS);
 	if (IS_ERR(gpiod))

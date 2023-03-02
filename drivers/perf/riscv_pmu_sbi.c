@@ -1599,9 +1599,11 @@ static int pmu_sbi_device_probe(struct platform_device *pdev)
 
 	register_sysctl("kernel", sbi_pmu_sysctl_table);
 
+#ifndef CONFIG_ARCH_STARFIVE
 	ret = cpuhp_state_add_instance(CPUHP_AP_PERF_RISCV_STARTING, &pmu->node);
 	if (ret)
 		goto out_unregister;
+#endif
 
 	/* Asynchronously check which standard events are available */
 	schedule_work(&check_std_events_work);

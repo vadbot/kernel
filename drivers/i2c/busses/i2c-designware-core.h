@@ -20,12 +20,10 @@
 
 #include <linux/designware_i2c.h>
 
-#define DW_IC_DEFAULT_FUNCTIONALITY		(I2C_FUNC_I2C | \
-						 I2C_FUNC_SMBUS_BYTE | \
-						 I2C_FUNC_SMBUS_BYTE_DATA | \
-						 I2C_FUNC_SMBUS_WORD_DATA | \
-						 I2C_FUNC_SMBUS_BLOCK_DATA | \
-						 I2C_FUNC_SMBUS_I2C_BLOCK)
+#define DW_IC_DEFAULT_FUNCTIONALITY	(I2C_FUNC_I2C | (I2C_FUNC_SMBUS_EMUL \
+					& ~I2C_FUNC_SMBUS_QUICK \
+					& ~I2C_FUNC_SMBUS_PROC_CALL \
+					& ~I2C_FUNC_SMBUS_PEC))
 
 /*
  * Register access parameters

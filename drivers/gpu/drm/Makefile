@@ -238,7 +238,7 @@ obj-y			+= solomon/
 obj-$(CONFIG_DRM_SPRD) += sprd/
 obj-$(CONFIG_DRM_LOONGSON) += loongson/
 obj-$(CONFIG_DRM_POWERVR) += imagination/
-obj-$(CONFIG_DRM_VERISILICON_DC) += verisilicon/
+obj-$(CONFIG_DRM_VERISILICON_DC) += verisilicon/dc/
 
 # Ensure drm headers are self-contained and pass kernel-doc
 hdrtest-files := \
@@ -257,3 +257,4 @@ quiet_cmd_hdrtest = HDRTEST $(patsubst %.hdrtest,%.h,$@)
 
 $(obj)/%.hdrtest: $(src)/%.h FORCE
 	$(call if_changed_dep,hdrtest)
+obj-$(CONFIG_DRM_VERISILICON) += verisilicon/

@@ -236,5 +236,6 @@
 
 /* Generic type identifier for ports which type is not important to userspace. */
 #define PORT_GENERIC	(-1)
+#define PORT_16550A_AFE	124
 
 #endif /* _UAPILINUX_SERIAL_CORE_H */

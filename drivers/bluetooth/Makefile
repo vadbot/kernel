@@ -53,4 +53,6 @@ hci_uart-objs				:= $(hci_uart-y)
 
 btusb-y				:= btusb_main.o
 
+obj-$(CONFIG_BT_AICUSB)     += aic_btusb/
+
 CONTEXT_ANALYSIS := y

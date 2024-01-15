@@ -235,6 +235,11 @@ static __maybe_unused int wave5_pm_suspend(struct device *dev)
 	return 0;
 }
 
+static const struct of_device_id sifive_l2_ids[] = {
+	{ .compatible = "sifive,fu740-c000-ccache" },
+	{ /* end of table */ },
+};
+
 static __maybe_unused int wave5_pm_resume(struct device *dev)
 {
 	struct vpu_device *vpu = dev_get_drvdata(dev);
@@ -263,6 +268,7 @@ static int wave5_vpu_probe(struct platform_device *pdev)
 	int ret;
 	struct vpu_device *dev;
 	const struct wave5_match_data *match_data;
+	struct device_node *np;
 	u32 fw_revision;
 
 	match_data = device_get_match_data(&pdev->dev);
@@ -324,6 +330,16 @@ static int wave5_vpu_probe(struct platform_device *pdev)
 		dev_warn(&pdev->dev, "sram node not found\n");
 
 	dev->sram_size = match_data->sram_size;
+
+	/*
+	 * Some platforms (e.g. StarFive JH7110 wave511) have no sram
+	 * gen-pool phandle and use a fixed SRAM window instead. Seed the
+	 * buffer here so the gen_pool allocator below becomes a no-op.
+	 */
+	if (!dev->sram_pool && !dev->sram_buf.vaddr) {
+		dev->sram_buf.daddr = VDI_SRAM_BASE_ADDR;
+		dev->sram_buf.size = VDI_WAVE511_SRAM_SIZE;
+	}
 
 	dev->product_code = wave5_vdi_read_register(dev, VPU_PRODUCT_CODE_REGISTER);
 	ret = wave5_vdi_init(&pdev->dev);
@@ -391,6 +407,20 @@ static int wave5_vpu_probe(struct platform_device *pdev)
 	if (ret) {
 		dev_err(&pdev->dev, "wave5_vpu_load_firmware, fail: %d\n", ret);
 		goto err_enc_unreg;
+	}
+
+	/*
+	 * On SiFive/StarFive platforms the wave5 IP is not coherent with the
+	 * L2 (SiFive composable cache) controller, so small frame buffers must
+	 * be flushed to L2. Read the L2 size to gate those flushes. This is
+	 * non-fatal: platforms without such a node (e.g. TI K3) leave the
+	 * size at zero and skip the flushes entirely.
+	 */
+	np = of_find_matching_node(NULL, sifive_l2_ids);
+	if (np) {
+		ret = of_property_read_u32(np, "cache-size", &dev->l2_cache_size);
+		if (ret)
+			dev->l2_cache_size = 0x200000;
 	}
 
 	dev_info(&pdev->dev, "Added wave5 driver with caps: %s %s\n",
@@ -470,8 +500,14 @@ static const struct wave5_match_data ti_wave521c_data = {
 	.sram_size = (64 * 1024),
 };
 
+static const struct wave5_match_data sfdec_match_data = {
+	.flags = WAVE5_IS_DEC,
+	.fw_name = "wave511_dec_fw.bin",
+};
+
 static const struct of_device_id wave5_dt_ids[] = {
 	{ .compatible = "ti,j721s2-wave521c", .data = &ti_wave521c_data },
+	{ .compatible = "starfive,vdec", .data = &sfdec_match_data },
 	{ /* sentinel */ }
 };
 MODULE_DEVICE_TABLE(of, wave5_dt_ids);

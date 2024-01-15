@@ -8,6 +8,7 @@
 #include <linux/delay.h>
 #include <linux/pm_runtime.h>
 #include "wave5-helper.h"
+#include "wave5-vdi.h"
 
 #define VPU_DEC_DEV_NAME "C&M Wave5 VPU decoder"
 #define VPU_DEC_DRV_NAME "wave5-dec"
@@ -1112,6 +1113,9 @@ static int wave5_prepare_fb(struct vpu_instance *inst)
 		frame->stride = fb_stride;
 		frame->map_type = LINEAR_FRAME_MAP;
 		frame->update_fb_info = true;
+
+		if (frame->size < inst->dev->l2_cache_size)
+			wave5_flush_l2_cache(frame->buf_y, frame->size);
 	}
 
 	ret = wave5_vpu_dec_register_frame_buffer_ex(inst, non_linear_num, linear_num,
@@ -1302,6 +1306,7 @@ static void wave5_vpu_dec_buf_queue_dst(struct vb2_buffer *vb)
 	struct vb2_v4l2_buffer *vbuf = to_vb2_v4l2_buffer(vb);
 	struct vpu_instance *inst = vb2_get_drv_priv(vb->vb2_queue);
 	struct v4l2_m2m_ctx *m2m_ctx = inst->v4l2_fh.m2m_ctx;
+	struct frame_buffer *frame_buf;
 	int ret;
 
 	ret = pm_runtime_resume_and_get(inst->dev->dev);
@@ -1315,6 +1320,10 @@ static void wave5_vpu_dec_buf_queue_dst(struct vb2_buffer *vb)
 	if (inst->state == VPU_INST_STATE_PIC_RUN) {
 		struct vpu_dst_buffer *vpu_buf = wave5_to_vpu_dst_buf(vbuf);
 		int ret;
+
+		frame_buf = &inst->frame_buf[vb->index + inst->fbc_buf_count];
+		if (frame_buf->size < inst->dev->l2_cache_size)
+			wave5_flush_l2_cache(frame_buf->buf_y, frame_buf->size);
 
 		/*
 		 * The buffer is already registered just clear the display flag

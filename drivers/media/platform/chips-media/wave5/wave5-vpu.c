@@ -235,8 +235,8 @@ static __maybe_unused int wave5_pm_suspend(struct device *dev)
 	return 0;
 }
 
-static const struct of_device_id sifive_l2_ids[] = {
-	{ .compatible = "sifive,fu740-c000-ccache" },
+static const struct of_device_id l2_cache_ids[] = {
+	{ .compatible = "starfive,jh7110-ccache" },
 	{ /* end of table */ },
 };
 
@@ -410,13 +410,13 @@ static int wave5_vpu_probe(struct platform_device *pdev)
 	}
 
 	/*
-	 * On SiFive/StarFive platforms the wave5 IP is not coherent with the
-	 * L2 (SiFive composable cache) controller, so small frame buffers must
-	 * be flushed to L2. Read the L2 size to gate those flushes. This is
-	 * non-fatal: platforms without such a node (e.g. TI K3) leave the
-	 * size at zero and skip the flushes entirely.
+	 * On StarFive/SiFive platforms the wave5 IP is not coherent with the
+	 * L2 (composable cache) controller, so small frame buffers must be
+	 * flushed to L2. Read the L2 size to gate those flushes. This lookup
+	 * is non-fatal on purpose: platforms without such a node (e.g. TI K3)
+	 * simply leave the size at zero and skip the flushes entirely.
 	 */
-	np = of_find_matching_node(NULL, sifive_l2_ids);
+	np = of_find_matching_node(NULL, l2_cache_ids);
 	if (np) {
 		ret = of_property_read_u32(np, "cache-size", &dev->l2_cache_size);
 		if (ret)

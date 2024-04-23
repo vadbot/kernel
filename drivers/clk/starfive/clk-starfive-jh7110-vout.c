@@ -90,6 +90,18 @@ static int jh7110_voutcrg_suspend(struct device *dev)
 	return 0;
 }
 
+#ifdef CONFIG_PM_SLEEP
+static int jh7110_voutcrg_sleep_suspend(struct device *dev)
+{
+	return pm_runtime_force_suspend(dev);
+}
+
+static int jh7110_voutcrg_sleep_resume(struct device *dev)
+{
+	return pm_runtime_force_resume(dev);
+}
+#endif
+
 static int jh7110_voutcrg_resume(struct device *dev)
 {
 	struct jh7110_top_sysclk *top = dev_get_drvdata(dev);
@@ -99,6 +111,7 @@ static int jh7110_voutcrg_resume(struct device *dev)
 
 static const struct dev_pm_ops jh7110_voutcrg_pm_ops = {
 	RUNTIME_PM_OPS(jh7110_voutcrg_suspend, jh7110_voutcrg_resume, NULL)
+	LATE_SYSTEM_SLEEP_PM_OPS(jh7110_voutcrg_sleep_suspend, jh7110_voutcrg_sleep_resume)
 };
 #endif
 
@@ -133,6 +146,8 @@ static int jh7110_voutcrg_probe(struct platform_device *pdev)
 		return dev_err_probe(priv->dev, ret, "failed to get top clocks\n");
 	dev_set_drvdata(priv->dev, top);
 
+	pm_runtime_use_autosuspend(priv->dev);
+	pm_runtime_set_autosuspend_delay(priv->dev, 50);
 	/* enable power domain and clocks */
 	pm_runtime_enable(priv->dev);
 	ret = pm_runtime_resume_and_get(priv->dev);
@@ -191,6 +206,8 @@ static int jh7110_voutcrg_probe(struct platform_device *pdev)
 	ret = jh7110_reset_controller_register(priv, "rst-vo", JH7110_CLK_VOUT_FLAG);
 	if (ret)
 		goto err_exit;
+
+	pm_runtime_put_sync(&pdev->dev);
 
 	return 0;
 

@@ -15,6 +15,7 @@
 #include <drm/drm_connector.h>
 #include <drm/drm_mipi_dsi.h>
 #include <drm/drm_modes.h>
+#include <drm/drm_of.h>
 #include <drm/drm_panel.h>
 
 struct boe_th101mb31ig002 {
@@ -24,9 +25,22 @@ struct boe_th101mb31ig002 {
 
 	struct regulator *power;
 	struct gpio_desc *enable;
+	struct gpio_desc *reset;
+
+	bool powered_up;
 
 	enum drm_panel_orientation orientation;
 };
+
+static void boe_th101mb31ig002_reset(struct boe_th101mb31ig002 *ctx)
+{
+	gpiod_direction_output(ctx->reset, 0);
+	usleep_range(10, 100);
+	gpiod_direction_output(ctx->reset, 1);
+	usleep_range(10, 100);
+	gpiod_direction_output(ctx->reset, 0);
+	usleep_range(5000, 6000);
+}
 
 static int boe_th101mb31ig002_enable(struct drm_panel *panel)
 {
@@ -34,68 +48,61 @@ static int boe_th101mb31ig002_enable(struct drm_panel *panel)
 						      struct boe_th101mb31ig002,
 						      panel);
 	struct mipi_dsi_device *dsi = ctx->dsi;
-	struct device *dev = &dsi->dev;
-	int ret;
+	struct mipi_dsi_multi_context ctx_multi = { .dsi = dsi };
 
-	mipi_dsi_dcs_write_seq(dsi, 0xE0, 0xAB, 0xBA);
-	mipi_dsi_dcs_write_seq(dsi, 0xE1, 0xBA, 0xAB);
-	mipi_dsi_dcs_write_seq(dsi, 0xB1, 0x10, 0x01, 0x47, 0xFF);
-	mipi_dsi_dcs_write_seq(dsi, 0xB2, 0x0C, 0x14, 0x04, 0x50, 0x50, 0x14);
-	mipi_dsi_dcs_write_seq(dsi, 0xB3, 0x56, 0x53, 0x00);
-	mipi_dsi_dcs_write_seq(dsi, 0xB4, 0x33, 0x30, 0x04);
-	mipi_dsi_dcs_write_seq(dsi, 0xB6, 0xB0, 0x00, 0x00, 0x10, 0x00, 0x10,
+	mipi_dsi_dcs_write_seq_multi(&ctx_multi, 0xE0, 0xAB, 0xBA);
+	mipi_dsi_dcs_write_seq_multi(&ctx_multi, 0xE1, 0xBA, 0xAB);
+	mipi_dsi_dcs_write_seq_multi(&ctx_multi, 0xB1, 0x10, 0x01, 0x47, 0xFF);
+	mipi_dsi_dcs_write_seq_multi(&ctx_multi, 0xB2, 0x0C, 0x14, 0x04, 0x50, 0x50, 0x14);
+	mipi_dsi_dcs_write_seq_multi(&ctx_multi, 0xB3, 0x56, 0x53, 0x00);
+	mipi_dsi_dcs_write_seq_multi(&ctx_multi, 0xB4, 0x33, 0x30, 0x04);
+	mipi_dsi_dcs_write_seq_multi(&ctx_multi, 0xB6, 0xB0, 0x00, 0x00, 0x10, 0x00, 0x10,
 				    0x00);
-	mipi_dsi_dcs_write_seq(dsi, 0xB8, 0x05, 0x12, 0x29, 0x49, 0x48, 0x00,
+	mipi_dsi_dcs_write_seq_multi(&ctx_multi, 0xB8, 0x05, 0x12, 0x29, 0x49, 0x48, 0x00,
 				    0x00);
-	mipi_dsi_dcs_write_seq(dsi, 0xB9, 0x7C, 0x65, 0x55, 0x49, 0x46, 0x36,
+	mipi_dsi_dcs_write_seq_multi(&ctx_multi, 0xB9, 0x7C, 0x65, 0x55, 0x49, 0x46, 0x36,
 				    0x3B, 0x24, 0x3D, 0x3C, 0x3D, 0x5C, 0x4C,
 				    0x55, 0x47, 0x46, 0x39, 0x26, 0x06, 0x7C,
 				    0x65, 0x55, 0x49, 0x46, 0x36, 0x3B, 0x24,
 				    0x3D, 0x3C, 0x3D, 0x5C, 0x4C, 0x55, 0x47,
 				    0x46, 0x39, 0x26, 0x06);
-	mipi_dsi_dcs_write_seq(dsi, 0xC0, 0xFF, 0x87, 0x12, 0x34, 0x44, 0x44,
+	mipi_dsi_dcs_write_seq_multi(&ctx_multi, 0xC0, 0xFF, 0x87, 0x12, 0x34, 0x44, 0x44,
 				    0x44, 0x44, 0x98, 0x04, 0x98, 0x04, 0x0F,
 				    0x00, 0x00, 0xC1);
-	mipi_dsi_dcs_write_seq(dsi, 0xC1, 0x54, 0x94, 0x02, 0x85, 0x9F, 0x00,
+	mipi_dsi_dcs_write_seq_multi(&ctx_multi, 0xC1, 0x54, 0x94, 0x02, 0x85, 0x9F, 0x00,
 				    0x7F, 0x00, 0x54, 0x00);
-	mipi_dsi_dcs_write_seq(dsi, 0xC2, 0x17, 0x09, 0x08, 0x89, 0x08, 0x11,
+	mipi_dsi_dcs_write_seq_multi(&ctx_multi, 0xC2, 0x17, 0x09, 0x08, 0x89, 0x08, 0x11,
 				    0x22, 0x20, 0x44, 0xFF, 0x18, 0x00);
-	mipi_dsi_dcs_write_seq(dsi, 0xC3, 0x86, 0x46, 0x05, 0x05, 0x1C, 0x1C,
+	mipi_dsi_dcs_write_seq_multi(&ctx_multi, 0xC3, 0x86, 0x46, 0x05, 0x05, 0x1C, 0x1C,
 				    0x1D, 0x1D, 0x02, 0x1F, 0x1F, 0x1E, 0x1E,
 				    0x0F, 0x0F, 0x0D, 0x0D, 0x13, 0x13, 0x11,
 				    0x11, 0x00);
-	mipi_dsi_dcs_write_seq(dsi, 0xC4, 0x07, 0x07, 0x04, 0x04, 0x1C, 0x1C,
+	mipi_dsi_dcs_write_seq_multi(&ctx_multi, 0xC4, 0x07, 0x07, 0x04, 0x04, 0x1C, 0x1C,
 				    0x1D, 0x1D, 0x02, 0x1F, 0x1F, 0x1E, 0x1E,
 				    0x0E, 0x0E, 0x0C, 0x0C, 0x12, 0x12, 0x10,
 				    0x10, 0x00);
-	mipi_dsi_dcs_write_seq(dsi, 0xC6, 0x2A, 0x2A);
-	mipi_dsi_dcs_write_seq(dsi, 0xC8, 0x21, 0x00, 0x31, 0x42, 0x34, 0x16);
-	mipi_dsi_dcs_write_seq(dsi, 0xCA, 0xCB, 0x43);
-	mipi_dsi_dcs_write_seq(dsi, 0xCD, 0x0E, 0x4B, 0x4B, 0x20, 0x19, 0x6B,
+	mipi_dsi_dcs_write_seq_multi(&ctx_multi, 0xC6, 0x2A, 0x2A);
+	mipi_dsi_dcs_write_seq_multi(&ctx_multi, 0xC8, 0x21, 0x00, 0x31, 0x42, 0x34, 0x16);
+	mipi_dsi_dcs_write_seq_multi(&ctx_multi, 0xCA, 0xCB, 0x43);
+	mipi_dsi_dcs_write_seq_multi(&ctx_multi, 0xCD, 0x0E, 0x4B, 0x4B, 0x20, 0x19, 0x6B,
 				    0x06, 0xB3);
-	mipi_dsi_dcs_write_seq(dsi, 0xD2, 0xE3, 0x2B, 0x38, 0x00);
-	mipi_dsi_dcs_write_seq(dsi, 0xD4, 0x00, 0x01, 0x00, 0x0E, 0x04, 0x44,
+	mipi_dsi_dcs_write_seq_multi(&ctx_multi, 0xD2, 0xE3, 0x2B, 0x38, 0x00);
+	mipi_dsi_dcs_write_seq_multi(&ctx_multi, 0xD4, 0x00, 0x01, 0x00, 0x0E, 0x04, 0x44,
 				    0x08, 0x10, 0x00, 0x00, 0x00);
-	mipi_dsi_dcs_write_seq(dsi, 0xE6, 0x80, 0x01, 0xFF, 0xFF, 0xFF, 0xFF,
+	mipi_dsi_dcs_write_seq_multi(&ctx_multi, 0xE6, 0x80, 0x01, 0xFF, 0xFF, 0xFF, 0xFF,
 				    0xFF, 0xFF);
-	mipi_dsi_dcs_write_seq(dsi, 0xF0, 0x12, 0x03, 0x20, 0x00, 0xFF);
-	mipi_dsi_dcs_write_seq(dsi, 0xF3, 0x00);
+	mipi_dsi_dcs_write_seq_multi(&ctx_multi, 0xF0, 0x12, 0x03, 0x20, 0x00, 0xFF);
+	mipi_dsi_dcs_write_seq_multi(&ctx_multi, 0xF3, 0x00);
 
-	ret = mipi_dsi_dcs_exit_sleep_mode(dsi);
-	if (ret < 0) {
-		dev_err(dev, "Failed to exit sleep mode: %d\n", ret);
-		return ret;
-	}
+	mipi_dsi_dcs_exit_sleep_mode_multi(&ctx_multi);
+	if (ctx_multi.accum_err)
+		return ctx_multi.accum_err;
 
 	msleep(120);
 
-	ret = mipi_dsi_dcs_set_display_on(dsi);
-	if (ret < 0) {
-		dev_err(dev, "Failed to set panel on: %d\n", ret);
-		return ret;
-	}
+	mipi_dsi_dcs_set_display_on_multi(&ctx_multi);
 
-	return 0;
+	return ctx_multi.accum_err;
 }
 
 static int boe_th101mb31ig002_prepare(struct drm_panel *panel)
@@ -106,14 +113,43 @@ static int boe_th101mb31ig002_prepare(struct drm_panel *panel)
 	struct device *dev = &ctx->dsi->dev;
 	int ret;
 
-	ret = regulator_enable(ctx->power);
-	if (ret) {
-		dev_err(dev, "Failed to enable power supply: %d\n", ret);
-		return ret;
+	/* If the reset pin is not present, the panel needs to be kept powered on */
+	if (ctx->reset || !ctx->powered_up) {
+		ret = regulator_enable(ctx->power);
+		if (ret) {
+			dev_err(dev, "Failed to enable power supply: %d\n", ret);
+			return ret;
+		}
+		
+		gpiod_set_value_cansleep(ctx->enable, 1);
+
+		ctx->powered_up = true;
 	}
 
-	gpiod_set_value_cansleep(ctx->enable, 1);
 	msleep(250);
+	if (ctx->reset)
+		boe_th101mb31ig002_reset(ctx);
+
+	return 0;
+}
+
+static int boe_th101mb31ig002_disable(struct drm_panel *panel)
+{
+	return 0;
+}
+
+static int boe_th101mb31ig002_unprepare(struct drm_panel *panel)
+{
+	struct boe_th101mb31ig002 *ctx = container_of(panel,
+						      struct boe_th101mb31ig002,
+						      panel);
+
+	if (ctx->reset) {
+		gpiod_set_value_cansleep(ctx->reset, 1);
+		gpiod_set_value_cansleep(ctx->enable, 0);
+		regulator_disable(ctx->power);
+		ctx->powered_up = false;
+	}
 
 	return 0;
 }
@@ -181,7 +217,9 @@ boe_th101mb31ig002_get_orientation(struct drm_panel *panel)
 
 static const struct drm_panel_funcs boe_th101mb31ig002_funcs = {
 	.prepare = boe_th101mb31ig002_prepare,
+	.unprepare = boe_th101mb31ig002_unprepare,
 	.enable = boe_th101mb31ig002_enable,
+	.disable = boe_th101mb31ig002_disable,
 	.get_modes = boe_th101mb31ig002_get_modes,
 	.get_orientation = boe_th101mb31ig002_get_orientation,
 };
@@ -191,9 +229,11 @@ static int boe_th101mb31ig002_dsi_probe(struct mipi_dsi_device *dsi)
 	struct boe_th101mb31ig002 *ctx;
 	int ret;
 
-	ctx = devm_kzalloc(&dsi->dev, sizeof(*ctx), GFP_KERNEL);
-	if (!ctx)
-		return -ENOMEM;
+	ctx = devm_drm_panel_alloc(&dsi->dev, struct boe_th101mb31ig002,
+				   panel, &boe_th101mb31ig002_funcs,
+				   DRM_MODE_CONNECTOR_DSI);
+	if (IS_ERR(ctx))
+		return PTR_ERR(ctx);
 
 	mipi_dsi_set_drvdata(dsi, ctx);
 	ctx->dsi = dsi;
@@ -215,26 +255,26 @@ static int boe_th101mb31ig002_dsi_probe(struct mipi_dsi_device *dsi)
 		return dev_err_probe(&dsi->dev, PTR_ERR(ctx->enable),
 				     "Failed to get enable GPIO\n");
 
-	ret = of_drm_get_panel_orientation(dsi->dev.of_node,
+	ctx->reset = devm_gpiod_get_optional(&dsi->dev, "reset",
+					     GPIOD_OUT_HIGH);
+	if (IS_ERR(ctx->reset))
+		return dev_err_probe(&dsi->dev, PTR_ERR(ctx->reset),
+				     "Failed to get reset GPIO\n");
+
+	ret = drm_of_get_panel_orientation(dsi->dev.of_node,
 					   &ctx->orientation);
 	if (ret)
 		return dev_err_probe(&dsi->dev, ret,
 				     "Failed to get orientation\n");
 
-	drm_panel_init(&ctx->panel, &dsi->dev, &boe_th101mb31ig002_funcs,
-		       DRM_MODE_CONNECTOR_DSI);
-
 	ret = drm_panel_of_backlight(&ctx->panel);
 	if (ret)
 		return ret;
-
-	drm_panel_add(&ctx->panel);
 
 	ret = mipi_dsi_attach(dsi);
 	if (ret < 0) {
 		dev_err_probe(&dsi->dev, ret,
 			      "Failed to attach panel to DSI host\n");
-		drm_panel_remove(&ctx->panel);
 		return ret;
 	}
 
@@ -245,8 +285,13 @@ static void boe_th101mb31ig002_dsi_remove(struct mipi_dsi_device *dsi)
 {
 	struct boe_th101mb31ig002 *ctx = mipi_dsi_get_drvdata(dsi);
 
+	if (ctx->powered_up) {
+		gpiod_set_value_cansleep(ctx->reset, 1);
+		gpiod_set_value_cansleep(ctx->enable, 0);
+		regulator_disable(ctx->power);
+	}
+
 	mipi_dsi_detach(dsi);
-	drm_panel_remove(&ctx->panel);
 }
 
 static const struct of_device_id boe_th101mb31ig002_of_match[] = {

@@ -45,9 +45,9 @@
 		#size-cells = <2>;
 		ranges;
 
-		framebuffer0: framebuffer {
+		framebuffer0: framebuffer@e1000000 {
 			compatible = "simple-framebuffer";
-			memory-region = <&framebuffer_reserved>;
+			reg = <0x0 0xe1000000 0x0 (1080 * 2400 * 4)>;
 			width = <1080>;
 			height = <2400>;
 			stride = <(1080 * 4)>;
@@ -98,8 +98,8 @@
 					};
 				};
 
-				port@2 {
-					reg = <2>;
+				port@1 {
+					reg = <1>;
 
 					pmic_glink_sbu: endpoint {
 						remote-endpoint = <&fsa4480_sbu_mux>;
@@ -120,8 +120,8 @@
 		regulator-boot-on;
 	};
 
-	/* S2B is really ebi.lvl but it's there for supply map completeness sake. */
-	vreg_s2b_0p7: regulator-smpb2 {
+	// S2B is really ebi.lvl but it's there for supply map completeness sake.
+	vreg_s2b_0p7: regulator-smpa3 {
 		compatible = "regulator-fixed";
 		regulator-name = "vreg_s2b_0p7";
 
@@ -144,7 +144,7 @@
 			no-map;
 		};
 
-		cvp_mem: cvp@86200000 {
+		camera_mem: camera@86200000 {
 			reg = <0x0 0x86200000 0x0 0x500000>;
 			no-map;
 		};
@@ -154,7 +154,8 @@
 			no-map;
 		};
 
-		camera_mem: camera@8ad00000 {
+		/* Mainline video_mem is downstream cvp_mem */
+		real_video_mem: video@8ad00000 {
 			reg = <0x0 0x8ad00000 0x0 0x500000>;
 			no-map;
 		};
@@ -172,9 +173,8 @@
 		ramoops@a9000000 {
 			compatible = "ramoops";
 			reg = <0x0 0xa9000000 0x0 0x200000>;
-			mem-type = <2>;
-			pmsg-size = <0x100000>;
-			record-size = <0x100000>;
+			pmsg-size = <0x200000>;
+			mem-type = <0x02>;
 		};
 
 		removed_mem: removed@c0000000 {
@@ -202,12 +202,12 @@
 			no-map;
 		};
 
-		framebuffer_reserved: framebuffer@e1000000 {
+		framebuffer@e1000000 {
 			reg = <0x0 0xe1000000 0x0 (1080 * 2400 * 4)>;
 			no-map;
 		};
 
-		rmtfs_mem: rmtfs@e7d00000 {
+		rmtfs_mem: rmtfs@ef500000 {
 			compatible = "qcom,rmtfs-mem";
 			reg = <0x0 0xe7d00000 0x0 0x280000>;
 			no-map;
@@ -215,58 +215,6 @@
 			qcom,client-id = <1>;
 			qcom,vmid = <QCOM_SCM_VMID_MSS_MSA>,
 				    <QCOM_SCM_VMID_NAV>;
-		};
-	};
-
-	wcn6750-pmu {
-		compatible = "qcom,wcn6750-pmu";
-		pinctrl-0 = <&hst_bt_en>,
-			    <&hst_sw_ctrl>;
-		pinctrl-names = "default";
-		vddio-supply = <&vreg_l19b_1p8>;
-		vddaon-supply = <&vreg_s7b_0p952>;
-		vddasd-supply = <&vreg_l11c_2p8>;
-		vddpmu-supply = <&vreg_s7b_0p952>;
-		vddrfa0p8-supply = <&vreg_s7b_0p952>;
-		vddrfa1p2-supply = <&vreg_s8b_1p256>;
-		vddrfa1p7-supply = <&vreg_s1b_1p856>;
-		vddrfa2p2-supply = <&vreg_s1c_2p2>;
-
-		bt-enable-gpios = <&tlmm 85 GPIO_ACTIVE_HIGH>;
-		swctrl-gpios = <&tlmm 86 GPIO_ACTIVE_HIGH>;
-
-		regulators {
-			vreg_pmu_rfa_cmn: ldo0 {
-				regulator-name = "vreg_pmu_rfa_cmn";
-			};
-
-			vreg_pmu_aon_0p59: ldo1 {
-				regulator-name = "vreg_pmu_aon_0p59";
-			};
-
-			vreg_pmu_wlcx_0p8: ldo2 {
-				regulator-name = "vreg_pmu_wlcx_0p8";
-			};
-
-			vreg_pmu_wlmx_0p85: ldo3 {
-				regulator-name = "vreg_pmu_wlmx_0p85";
-			};
-
-			vreg_pmu_btcmx_0p85: ldo4 {
-				regulator-name = "vreg_pmu_btcmx_0p85";
-			};
-
-			vreg_pmu_rfa_0p8: ldo5 {
-				regulator-name = "vreg_pmu_rfa_0p8";
-			};
-
-			vreg_pmu_rfa_1p2: ldo6 {
-				regulator-name = "vreg_pmu_rfa_1p2";
-			};
-
-			vreg_pmu_rfa_1p7: ldo7 {
-				regulator-name = "vreg_pmu_rfa_1p7";
-			};
 		};
 	};
 };
@@ -300,18 +248,25 @@
 		 * L10 are unused.
 		 */
 
+		vdd19_pmu_rfa_i:
 		vreg_s1b_1p856: smps1 {
 			regulator-name = "vreg_s1b_1p856";
 			regulator-min-microvolt = <1840000>;
 			regulator-max-microvolt = <2040000>;
 		};
 
+		vdd_pmu_aon_i:
+		vdd09_pmu_rfa_i:
+		vdd095_mx_pmu:
+		vdd095_pmu_1:
+		vdd095_pmu_2:
 		vreg_s7b_0p952: smps7 {
 			regulator-name = "vreg_s7b_0p952";
 			regulator-min-microvolt = <535000>;
 			regulator-max-microvolt = <1120000>;
 		};
 
+		vdd13_pmu_rfa_i:
 		vreg_s8b_1p256: smps8 {
 			regulator-name = "vreg_s8b_1p256";
 			regulator-min-microvolt = <1200000>;
@@ -326,6 +281,7 @@
 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
 		};
 
+		vdd_a_usbhs_3p1:
 		vreg_l2b_3p072: ldo2 {
 			regulator-name = "vreg_l2b_3p072";
 			regulator-min-microvolt = <2700000>;
@@ -333,6 +289,14 @@
 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
 		};
 
+		vdd_io_ebi0_1:
+		vdd_io_ebi0_2:
+		vdd_io_ebi0_3:
+		vdd_io_ebi0_4:
+		vdd_io_ebi1_1:
+		vdd_io_ebi1_2:
+		vdd_io_ebi1_3:
+		vdd_io_ebi1_4:
 		vreg_l3b_0p6: ldo3 {
 			regulator-name = "vreg_l3b_0p6";
 			regulator-min-microvolt = <312000>;
@@ -340,6 +304,15 @@
 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
 		};
 
+		vdd_a_csi_01_1p2:
+		vdd_a_csi_23_1p2:
+		vdd_a_csi_4_1p2:
+		vdd_a_dsi_0_1p2:
+		vdd_a_qlink_0_1p2_ck:
+		vdd_a_qlink_1_1p2:
+		vdd_a_ufs_0_1p2:
+		vdd_vref_1p2_1:
+		vdd_vref_1p2_2:
 		vreg_l6b_1p2: ldo6 {
 			regulator-name = "vreg_l6b_1p2";
 			regulator-min-microvolt = <1140000>;
@@ -364,6 +337,7 @@
 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
 		};
 
+		vdd_px10:
 		vreg_l9b_1p2: ldo9 {
 			regulator-name = "vreg_l9b_1p2";
 			regulator-min-microvolt = <1200000>;
@@ -374,6 +348,13 @@
 						   RPMH_REGULATOR_MODE_HPM>;
 		};
 
+		vddah_0:
+		vddah_1:
+		vddah_fbrx:
+		vddah_tx0:
+		vddah_tx0_1:
+		vddah_tx1:
+		vddah_tx1_1:
 		vreg_l11b_1p776: ldo11 {
 			regulator-name = "vreg_l11b_1p776";
 			regulator-min-microvolt = <1504000>;
@@ -381,6 +362,21 @@
 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
 		};
 
+		vddal_dig0:
+		vddal_dig_1:
+		vddal_dig_2:
+		vddal_dig_xo:
+		vddal_gps_l1:
+		vddal_gps_l5:
+		vddal_icon:
+		vddal_rx:
+		vddal_rx0:
+		vddal_rx1:
+		vddal_rx2:
+		vddal_tx0:
+		vddal_tx0_1:
+		vddal_tx1:
+		vddal_tx1_2:
 		vreg_l12b_0p8: ldo12 {
 			regulator-name = "vreg_l12b_0p8";
 			regulator-min-microvolt = <751000>;
@@ -388,6 +384,8 @@
 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
 		};
 
+		vdd_cx1:
+		vdd_cx2:
 		vreg_l13b_0p8: ldo13 {
 			regulator-name = "vreg_l13b_0p8";
 			regulator-min-microvolt = <530000>;
@@ -395,6 +393,24 @@
 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
 		};
 
+		vdd_1p2:
+		vdd_lna:
+		vddam_fbrx:
+		vddam_rx_0:
+		vddam_rx_1:
+		vddam_rx0:
+		vddam_rx1:
+		vddam_rx2:
+		vddam_rxe_a:
+		vddam_rxe_b:
+		vddam_rxe_c:
+		vddam_rxe_d:
+		vddam_rxe_e:
+		vddam_tx0:
+		vddam_tx0_1:
+		vddam_tx1:
+		vddam_tx1_1:
+		vddam_xo:
 		vreg_l14b_1p2: ldo14 {
 			regulator-name = "vreg_l14b_1p2";
 			regulator-min-microvolt = <1080000>;
@@ -402,6 +418,9 @@
 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
 		};
 
+		vdd_mx:
+		vddmx_tx:
+		vdd_phy:
 		vreg_l15b_0p88: ldo15 {
 			regulator-name = "vreg_l15b_0p88";
 			regulator-min-microvolt = <765000>;
@@ -416,6 +435,7 @@
 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
 		};
 
+		vdd_buck:
 		vreg_l17b_1p8: ldo17 {
 			regulator-name = "vreg_l17b_1p8";
 			regulator-min-microvolt = <1700000>;
@@ -423,6 +443,11 @@
 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
 		};
 
+		vdd_px_wcd9385:
+		vdd_txrx:
+		vdd_px0:
+		vdd_px3:
+		vdd_px7:
 		vreg_l18b_1p8: ldo18 {
 			regulator-name = "vreg_l18b_1p8";
 			regulator-min-microvolt = <1800000>;
@@ -430,6 +455,15 @@
 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
 		};
 
+		vdd_1p8:
+		vdd_px_sdr735:
+		vdd_pxm:
+		vddio_px_1:
+		vddio_px_2:
+		vddio_px_3:
+		vdd18_io:
+		vddpx_ts:
+		vddpx_wl4otp:
 		vreg_l19b_1p8: ldo19 {
 			regulator-name = "vreg_l19b_1p8";
 			regulator-min-microvolt = <1800000>;
@@ -465,18 +499,34 @@
 		 * S10 - mx.lvl.
 		 */
 
+		vdd22_wlbtpa_ch0:
+		vdd22_wlbtpa_ch1:
+		vdd22_wlbtppa_ch0:
+		vdd22_wlbtppa_ch1:
+		vdd22_wlpa5g_ch0:
+		vdd22_wlpa5g_ch1:
+		vdd22_wlppa5g_ch0:
+		vdd22_wlppa5g_ch1:
 		vreg_s1c_2p2: smps1 {
 			regulator-name = "vreg_s1c_2p2";
 			regulator-min-microvolt = <2190000>;
 			regulator-max-microvolt = <2210000>;
 		};
 
+		vdd_px1:
 		vreg_s9c_0p676: smps9 {
 			regulator-name = "vreg_s9c_0p676";
 			regulator-min-microvolt = <1010000>;
 			regulator-max-microvolt = <1170000>;
 		};
 
+		vdd_a_apc_cs_1p8:
+		vdd_a_cxo_1p8:
+		vdd_a_gfx_cs_1p8:
+		vdd_a_qrefs_1p8:
+		vdd_a_turing_q6_cs_1p8:
+		vdd_a_usbhs_1p8:
+		vdd_qfprom:
 		vreg_l1c_1p8: ldo1 {
 			regulator-name = "vreg_l1c_1p8";
 			regulator-min-microvolt = <1800000>;
@@ -491,6 +541,7 @@
 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
 		};
 
+		vdd_ts:
 		vreg_l3c_3p0: ldo3 {
 			regulator-name = "vreg_l3c_3p0";
 			regulator-min-microvolt = <2800000>;
@@ -498,6 +549,7 @@
 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
 		};
 
+		vdd_px5:
 		vreg_l4c_1p8_3p0: ldo4 {
 			regulator-name = "vreg_l4c_1p8_3p0";
 			regulator-min-microvolt = <1620000>;
@@ -505,6 +557,7 @@
 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
 		};
 
+		vdd_px6:
 		vreg_l5c_1p8_3p0: ldo5 {
 			regulator-name = "vreg_l5c_1p8_3p0";
 			regulator-min-microvolt = <1620000>;
@@ -512,6 +565,7 @@
 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
 		};
 
+		vdd_px2:
 		vreg_l6c_2p96: ldo6 {
 			regulator-name = "vreg_l6c_2p96";
 			regulator-min-microvolt = <1650000>;
@@ -519,6 +573,7 @@
 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
 		};
 
+		vdd_sensor_3p3:
 		vreg_l7c_3p0: ldo7 {
 			regulator-name = "vreg_l7c_3p0";
 			regulator-min-microvolt = <3000000>;
@@ -526,6 +581,7 @@
 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
 		};
 
+		vdd_sensor_1p8:
 		vreg_l8c_1p8: ldo8 {
 			regulator-name = "vreg_l8c_1p8";
 			regulator-min-microvolt = <1620000>;
@@ -540,6 +596,28 @@
 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
 		};
 
+		vdd_a_csi_01_0p9:
+		vdd_a_csi_23_0p9:
+		vdd_a_csi_4_0p9:
+		vdd_a_dsi_0_0p9:
+		vdd_a_dsi_0_pll_0p9:
+		vdd_a_gnss_0p9:
+		vdd_a_qlink_0_0p9:
+		vdd_a_qlink_0_0p9_ck:
+		vdd_a_qlink_1_0p9:
+		vdd_a_qlink_1_0p9_ck:
+		vdd_a_qrefs_0p875_1:
+		vdd_a_qrefs_0p875_2:
+		vdd_a_qrefs_0p875_3:
+		vdd_a_qrefs_0p875_4:
+		vdd_a_qrefs_0p875_5:
+		vdd_a_qrefs_0p875_6:
+		vdd_a_qrefs_0p875_7:
+		vdd_a_qrefs_0p875_8:
+		vdd_a_qrefs_0p875_9:
+		vdd_a_ufs_0_core:
+		vdd_a_usbhs_core:
+		vdd_vref_0p9:
 		vreg_l10c_0p88: ldo10 {
 			regulator-name = "vreg_l10c_0p88";
 			regulator-min-microvolt = <720000>;
@@ -550,6 +628,8 @@
 						   RPMH_REGULATOR_MODE_HPM>;
 		};
 
+		vdd_fm:
+		vdd_wlan_fem:
 		vreg_l11c_2p8: ldo11 {
 			regulator-name = "vreg_l11c_2p8";
 			regulator-min-microvolt = <2800000>;
@@ -557,6 +637,7 @@
 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
 		};
 
+		vdd_io_oled:
 		vreg_l12c_1p8: ldo12 {
 			regulator-name = "vreg_l12c_1p8";
 			regulator-min-microvolt = <1650000>;
@@ -564,6 +645,7 @@
 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
 		};
 
+		vdd_oled:
 		vreg_l13c_3p0: ldo13 {
 			regulator-name = "vreg_l13c_3p0";
 			regulator-min-microvolt = <2700000>;
@@ -571,6 +653,8 @@
 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
 		};
 
+		vdd_flash:
+		vdd_mic_bias:
 		vreg_bob: bob {
 			regulator-name = "vreg_bob";
 			regulator-min-microvolt = <3008000>;
@@ -578,10 +662,6 @@
 			regulator-initial-mode = <RPMH_REGULATOR_MODE_AUTO>;
 		};
 	};
-};
-
-&dispcc {
-	status = "disabled";
 };
 
 &gcc {
@@ -639,6 +719,8 @@
 };
 
 &ipa {
+	qcom,gsi-loader = "self";
+	memory-region = <&ipa_fw_mem>;
 	firmware-name = "qcom/sm7325/xiaomi/taoyao/ipa_fws.mbn";
 
 	status = "okay";
@@ -647,6 +729,48 @@
 &lpass_audiocc {
 	compatible = "qcom,qcm6490-lpassaudiocc";
 	/delete-property/ power-domains;
+};
+
+&mdss {
+	status = "okay";
+};
+
+&mdss_dsi {
+	vdda-supply = <&vdd_a_dsi_0_1p2>;
+
+	status = "okay";
+
+	panel@0 {
+		compatible = "xiaomi,taoyao-panel";
+		reg = <0>;
+
+		reset-gpios = <&tlmm 44 GPIO_ACTIVE_LOW>;
+
+		vdd-supply = <&vdd_oled>;
+		vddio-supply = <&vdd_io_oled>;
+		dvdd-supply = <&vreg_oled_dvdd>;
+
+		pinctrl-0 = <&sde_dsi_active>, <&sde_te_active_sleep>;
+		pinctrl-1 = <&sde_dsi_sleep>, <&sde_te_active_sleep>;
+		pinctrl-names = "default", "sleep";
+
+		port {
+			panel_in: endpoint {
+				remote-endpoint = <&mdss_dsi0_out>;
+			};
+		};
+	};
+};
+
+&mdss_dsi0_out {
+	data-lanes = <0 1 2 3>;
+	remote-endpoint = <&panel_in>;
+};
+
+&mdss_dsi_phy {
+	vdds-supply = <&vdd_a_dsi_0_0p9>;
+
+	status = "okay";
 };
 
 &pm7325_gpios {
@@ -740,11 +864,7 @@
 };
 
 &tlmm {
-	/*
-	 * 48-51: presumably NFC SE
-	 * 56-59: presumably fingerprint reader
-	 */
-	gpio-reserved-ranges = <48 4>, <56 4>;
+	gpio-reserved-ranges = <32 2>, <48 4>, <56 4>;
 
 	bt_uart_sleep_cts: bt-uart-sleep-cts-state {
 		pins = "gpio28";
@@ -801,6 +921,7 @@
 	hst_bt_en: hst-bt-en-state {
 		pins = "gpio85";
 		function = "gpio";
+		output-low;
 		bias-disable;
 	};
 
@@ -838,13 +959,25 @@
 	bluetooth: bluetooth {
 		compatible = "qcom,wcn6750-bt";
 
-		vddrfacmn-supply = <&vreg_pmu_rfa_cmn>;
-		vddaon-supply = <&vreg_pmu_aon_0p59>;
-		vddbtcmx-supply = <&vreg_pmu_btcmx_0p85>;
-		vddrfa0p8-supply = <&vreg_pmu_rfa_0p8>;
-		vddrfa1p7-supply = <&vreg_pmu_rfa_1p7>;
-		vddrfa1p2-supply = <&vreg_pmu_rfa_1p2>;
+		pinctrl-0 = <&hst_bt_en>,
+			    <&hst_sw_ctrl>;
+		pinctrl-names = "default";
+
+		enable-gpios = <&tlmm 85 GPIO_ACTIVE_HIGH>;
+		swctrl-gpios = <&tlmm 86 GPIO_ACTIVE_HIGH>;
+
+		vddio-supply = <&vreg_l19b_1p8>;
+		vddaon-supply = <&vreg_s7b_0p952>;
+		vddbtcxmx-supply = <&vreg_s7b_0p952>;
+		vddrfacmn-supply = <&vreg_s7b_0p952>;
+		vddrfa0p8-supply = <&vreg_s7b_0p952>;
+		vddrfa1p7-supply = <&vdd19_pmu_rfa_i>;
+		vddrfa1p2-supply = <&vdd13_pmu_rfa_i>;
+		vddrfa2p2-supply = <&vreg_s1c_2p2>;
+		vddasd-supply = <&vreg_l11c_2p8>;
 		max-speed = <3200000>;
+
+		qcom,local-bd-address-broken;
 	};
 };
 
@@ -857,15 +990,15 @@
 	 * Technically l9b enables an eLDO (supplied by s1b) which then powers
 	 * VCCQ2 of the UFS.
 	 */
-	vccq2-supply = <&vreg_l9b_1p2>;
-	vccq2-max-microamp = <900000>;
+	vccq-supply = <&vreg_l9b_1p2>;
+	vccq-max-microamp = <900000>;
 
 	status = "okay";
 };
 
 &ufs_mem_phy {
-	vdda-phy-supply = <&vreg_l10c_0p88>;
-	vdda-pll-supply = <&vreg_l6b_1p2>;
+	vdda-phy-supply = <&vdd_a_ufs_0_core>;
+	vdda-pll-supply = <&vdd_a_ufs_0_1p2>;
 
 	status = "okay";
 };
@@ -874,6 +1007,8 @@
 	/* USB 2.0 only */
 	qcom,select-utmi-as-pipe-clk;
 
+	dr_mode = "otg";
+	usb-role-switch;
 	maximum-speed = "high-speed";
 	/* Remove USB3 phy */
 	phys = <&usb_1_hsphy>;
@@ -887,9 +1022,9 @@
 };
 
 &usb_1_hsphy {
-	vdda-pll-supply = <&vreg_l10c_0p88>;
-	vdda18-supply = <&vreg_l1c_1p8>;
-	vdda33-supply = <&vreg_l2b_3p072>;
+	vdda-pll-supply = <&vdd_a_usbhs_core>;
+	vdda18-supply = <&vdd_a_usbhs_1p8>;
+	vdda33-supply = <&vdd_a_usbhs_3p1>;
 
 	status = "okay";
 };
@@ -901,7 +1036,5 @@
 };
 
 &wifi {
-	qcom,calibration-variant = "Xiaomi_taoyao";
-
 	status = "okay";
 };

@@ -21,3 +21,6 @@ rtl8365mb-objs := rtl8365mb_main.o \
 		  rtl8365mb_vlan.o \
 		  rtl8365mb_l2.o \
 # end of rtl8365mb-objs
+
+obj-$(CONFIG_NET_DSA_REALTEK_RTL8367RB) += rtl8367.o
+rtl8367-objs 				:= rtl8366-core.o rtl8367rb.o

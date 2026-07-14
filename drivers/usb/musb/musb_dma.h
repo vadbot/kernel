@@ -65,6 +65,7 @@ struct musb_hw_ep;
 #define musb_dma_engine_managed(musb)	 ((musb)->ops->quirks & MUSB_DMA_ENGINE_MANAGED)
 #define musb_dma_queue_autoadvance(musb) ((musb)->ops->quirks & MUSB_DMA_QUEUE_AUTOADVANCE)
 #define musb_dma_rx_mode_autoclear(musb) ((musb)->ops->quirks & MUSB_DMA_RX_MODE_AUTOCLEAR)
+#define musb_dma_rx_mode1_always(musb)	 ((musb)->ops->quirks & MUSB_DMA_RX_MODE1_ALWAYS)
 
 /*
  * DMA channel status ... updated by the dma controller driver whenever that

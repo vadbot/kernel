@@ -162,9 +162,16 @@ struct musb_platform_ops {
  * packets, so HW acks short RX and the driver must not (the only such engine is
  * CPPI 4.1)
  * MUSB_DMA_RX_MODE_AUTOCLEAR: gadget RX: AutoClear-then-mode sequence
+ * MUSB_DMA_RX_MODE1_ALWAYS: gadget RX: use DMA Mode 1 for any full-packet
+ * DMA-mapped transfer, not only when the function set short_not_ok. The
+ * Allwinner A64 idma only moves data with the Mode 1 (AUTOCLEAR) RXCSR setup;
+ * the Mentor Mode 0 setup leaves AUTOCLEAR clear and the engine transfers
+ * nothing. Only the Allwinner idma needs this, so it is gated on that engine
+ * and never alters RX handling for the other engines.
  */
 #ifndef CONFIG_MUSB_PIO_ONLY
-#if defined(CONFIG_USB_INVENTRA_DMA) || defined(CONFIG_USB_UX500_DMA)
+#if defined(CONFIG_USB_INVENTRA_DMA) || defined(CONFIG_USB_UX500_DMA) || \
+	defined(CONFIG_USB_SUNXI_IDMA)
 #define MUSB_DMA_SW_MODE_SELECT		BIT(5)
 #endif
 #if defined(CONFIG_USB_TI_CPPI41_DMA) || defined(CONFIG_USB_TUSB_OMAP_DMA)
@@ -175,6 +182,9 @@ struct musb_platform_ops {
 #endif
 #ifdef CONFIG_USB_UX500_DMA
 #define MUSB_DMA_RX_MODE_AUTOCLEAR	BIT(2)
+#endif
+#ifdef CONFIG_USB_SUNXI_IDMA
+#define MUSB_DMA_RX_MODE1_ALWAYS	BIT(6)
 #endif
 #endif /* !CONFIG_MUSB_PIO_ONLY */
 
@@ -189,6 +199,9 @@ struct musb_platform_ops {
 #endif
 #ifndef MUSB_DMA_RX_MODE_AUTOCLEAR
 #define MUSB_DMA_RX_MODE_AUTOCLEAR	0
+#endif
+#ifndef MUSB_DMA_RX_MODE1_ALWAYS
+#define MUSB_DMA_RX_MODE1_ALWAYS	0
 #endif
 #define MUSB_IN_TUSB		BIT(1)
 #define MUSB_INDEXED_EP		BIT(0)

@@ -327,6 +327,17 @@ struct musb {
 	struct delayed_work	deassert_reset_work;
 	struct delayed_work	finish_resume_work;
 	struct delayed_work	gadget_work;
+
+	/*
+	 * Deferred gadget request completions: rxstate() parks PIO requests
+	 * completed from the queue()/set_halt() kick paths here so the gadget
+	 * callback runs from softirq (like the IRQ-driven completions) instead
+	 * of synchronously on the caller's stack.  A tasklet, not a workqueue:
+	 * this is hot for short-packet OUT traffic (cdc_eem RX, pipelined
+	 * CBWs) and must not be starved by system_wq.
+	 */
+	struct tasklet_struct	gb_tasklet;
+	struct list_head	gb_list;
 	u16			hwvers;
 
 	u16			intrrxe;

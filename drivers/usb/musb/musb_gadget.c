@@ -690,9 +690,31 @@ static void rxstate(struct musb *musb, struct musb_request *req, bool defer_gb)
 		 * Enable Mode 1 on RX transfers only when short_not_ok flag
 		 * is set. Currently short_not_ok flag is set only from
 		 * file_storage and f_mass_storage drivers
+		 *
+		 * The Allwinner A64 idma (MUSB_DMA_RX_MODE1_ALWAYS, sunxi only)
+		 * only works with the Mode 1 RXCSR setup: AUTOCLEAR | DMAENAB
+		 * with DMAMODE toggled, which matches the proven p-boot
+		 * sequence.  The Mode 0 setup leaves AUTOCLEAR clear and the
+		 * engine transfers nothing (completes with residual == len).
+		 * The engine pumps whole multi-packet buffers autonomously, so
+		 * use Mode 1 for any full-packet DMA-mapped transfer even when
+		 * the gadget function did not set short_not_ok.  This is gated
+		 * on the sunxi glue and does not affect the other Inventra
+		 * DMA engines.
+		 *
+		 * The idma cannot detect short packets and has no readable
+		 * transfer progress (BC and the address register read back
+		 * their programmed values), so an armed span must always
+		 * complete exactly -- a longer arm swallows the following
+		 * transfer's packets.  Hosts may end an OUT transfer short
+		 * at any point, so arm a single packet at a time; each arm
+		 * completes by construction and sub-packet tails go through
+		 * PIO.
 		 */
 
-		if (request->short_not_ok && fifo_count == musb_ep->packet_sz)
+		if (fifo_count == musb_ep->packet_sz &&
+		    (request->short_not_ok ||
+		     (musb_dma_rx_mode1_always(musb) && is_buffer_mapped(req))))
 			use_mode_1 = 1;
 		else
 			use_mode_1 = 0;
@@ -752,6 +774,17 @@ static void rxstate(struct musb *musb, struct musb_request *req, bool defer_gb)
 							request->length -
 							request->actual,
 							channel->max_len);
+
+					/*
+					 * Single-packet arms, see above;
+					 * short_not_ok transfers are exact
+					 * and keep the full-size arm.
+					 */
+					if (musb_dma_rx_mode1_always(musb) &&
+					    !request->short_not_ok)
+						transfer_size =
+							musb_ep->packet_sz;
+
 					musb_ep->dma->desired_mode = 1;
 				} else {
 					if (!musb_ep->hb_mult &&
@@ -950,9 +983,23 @@ void musb_g_rx(struct musb *musb, u8 epnum)
 	}
 
 	if (dma_channel_status(dma) == MUSB_DMA_STATUS_BUSY) {
-		/* "should not happen"; likely RXPKTRDY pending for DMA */
-		musb_dbg(musb, "%s busy, csr %04x",
-			musb_ep->end_point.name, csr);
+		u16 count = musb_readw(epio, MUSB_RXCOUNT);
+
+		/*
+		 * On sunxi, endpoint interrupts fire for every received
+		 * packet while the channel runs (the DMAREQ latch toggle
+		 * leaves Mode 0 interrupt semantics; keeping DMAMODE set
+		 * does not suppress them), and RXCOUNT is only a live
+		 * snapshot of the packet being drained -- it cannot be used
+		 * to detect a pending short packet.  Armed transfers always
+		 * complete exactly (see rxstate()), so there is nothing to
+		 * service here.
+		 */
+		if ((csr & MUSB_RXCSR_RXPKTRDY) && count &&
+		    count < musb_ep->packet_sz)
+			musb_dbg(musb, "%s: short rx (%u) while DMA active, req %u/%u",
+				 musb_ep->end_point.name, count,
+				 request->actual, request->length);
 		return;
 	}
 

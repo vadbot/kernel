@@ -146,11 +146,33 @@ struct musb_platform_ops {
 #define MUSB_G_NO_SKB_RESERVE	BIT(9)
 #define MUSB_DA8XX		BIT(8)
 #define MUSB_PRESERVE_SESSION	BIT(7)
+/*
+ * A DMA-engine quirk bit is only defined when its DMA backend is built in;
+ * otherwise it is 0, so the musb_dma_*() accessors fold to a compile-time 0 and
+ * that engine's code paths are dead-code eliminated (as the old per-accessor
+ * #ifdefs used to do).
+ */
+#ifdef CONFIG_USB_UX500_DMA
 #define MUSB_DMA_UX500		BIT(6)
+#else
+#define MUSB_DMA_UX500		0
+#endif
+#ifdef CONFIG_USB_TI_CPPI41_DMA
 #define MUSB_DMA_CPPI41		BIT(5)
+#else
+#define MUSB_DMA_CPPI41		0
+#endif
 #define MUSB_DMA_CPPI		BIT(4)
+#ifdef CONFIG_USB_TUSB_OMAP_DMA
 #define MUSB_DMA_TUSB_OMAP	BIT(3)
+#else
+#define MUSB_DMA_TUSB_OMAP	0
+#endif
+#ifdef CONFIG_USB_INVENTRA_DMA
 #define MUSB_DMA_INVENTRA	BIT(2)
+#else
+#define MUSB_DMA_INVENTRA	0
+#endif
 #define MUSB_IN_TUSB		BIT(1)
 #define MUSB_INDEXED_EP		BIT(0)
 	u32	quirks;

@@ -1175,8 +1175,6 @@ done:
 }
 
 
-#ifdef CONFIG_USB_INVENTRA_DMA
-
 /* Host side TX (OUT) using Mentor DMA works as follows:
 	submit_urb ->
 		- if queue was empty, Program Endpoint
@@ -1188,8 +1186,6 @@ done:
 		- TxPktRdy has to be set in mode 0 or for
 			short packets in mode 1.
 */
-
-#endif
 
 /* Service a Tx-Available or dma completion irq for the endpoint */
 void musb_host_tx(struct musb *musb, u8 epnum)
@@ -1459,7 +1455,6 @@ done:
 			MUSB_TXCSR_H_WZC_BITS | MUSB_TXCSR_TXPKTRDY);
 }
 
-#ifdef CONFIG_USB_TI_CPPI41_DMA
 /* Seems to set up ISO for cppi41 and not advance len. See commit c57c41d */
 static int musb_rx_dma_iso_cppi41(struct dma_controller *dma,
 				  struct musb_hw_ep *hw_ep,
@@ -1485,19 +1480,7 @@ static int musb_rx_dma_iso_cppi41(struct dma_controller *dma,
 	return dma->channel_program(channel, qh->maxpacket, 0,
 				   (u32)buf, length);
 }
-#else
-static inline int musb_rx_dma_iso_cppi41(struct dma_controller *dma,
-					 struct musb_hw_ep *hw_ep,
-					 struct musb_qh *qh,
-					 struct urb *urb,
-					 size_t len)
-{
-	return false;
-}
-#endif
 
-#if defined(CONFIG_USB_INVENTRA_DMA) || defined(CONFIG_USB_UX500_DMA) || \
-	defined(CONFIG_USB_TI_CPPI41_DMA)
 /* Host side RX (IN) using Mentor DMA works as follows:
 	submit_urb ->
 		- if queue was empty, ProgramEndpoint
@@ -1701,26 +1684,6 @@ static int musb_rx_dma_in_inventra_cppi41(struct dma_controller *dma,
 
 	return done;
 }
-#else
-static inline int musb_rx_dma_inventra_cppi41(struct dma_controller *dma,
-					      struct musb_hw_ep *hw_ep,
-					      struct musb_qh *qh,
-					      struct urb *urb,
-					      size_t len)
-{
-	return false;
-}
-
-static inline int musb_rx_dma_in_inventra_cppi41(struct dma_controller *dma,
-						 struct musb_hw_ep *hw_ep,
-						 struct musb_qh *qh,
-						 struct urb *urb,
-						 size_t len,
-						 u8 iso_err)
-{
-	return false;
-}
-#endif
 
 /*
  * Service an RX interrupt for the given IN endpoint; docs cover bulk, iso,

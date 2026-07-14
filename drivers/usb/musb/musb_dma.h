@@ -49,35 +49,11 @@ struct musb_hw_ep;
 #define	is_dma_capable()	(1)
 #endif
 
-#ifdef CONFIG_USB_UX500_DMA
 #define musb_dma_ux500(musb)		(musb->ops->quirks & MUSB_DMA_UX500)
-#else
-#define musb_dma_ux500(musb)		0
-#endif
-
-#ifdef CONFIG_USB_TI_CPPI41_DMA
 #define musb_dma_cppi41(musb)		(musb->ops->quirks & MUSB_DMA_CPPI41)
-#else
-#define musb_dma_cppi41(musb)		0
-#endif
-
-#ifdef CONFIG_USB_TUSB_OMAP_DMA
 #define tusb_dma_omap(musb)		(musb->ops->quirks & MUSB_DMA_TUSB_OMAP)
-#else
-#define tusb_dma_omap(musb)		0
-#endif
-
-#ifdef CONFIG_USB_INVENTRA_DMA
 #define musb_dma_inventra(musb)		(musb->ops->quirks & MUSB_DMA_INVENTRA)
-#else
-#define musb_dma_inventra(musb)		0
-#endif
-
-#if defined(CONFIG_USB_TI_CPPI41_DMA)
 #define	is_cppi_enabled(musb)		musb_dma_cppi41(musb)
-#else
-#define	is_cppi_enabled(musb)		0
-#endif
 
 /*
  * DMA channel status ... updated by the dma controller driver whenever that

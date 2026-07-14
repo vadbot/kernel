@@ -281,7 +281,7 @@ static void txstate(struct musb *musb, struct musb_request *req)
 
 		/* MUSB_TXCSR_P_ISO is still set correctly */
 
-		if (musb_dma_inventra(musb) || musb_dma_ux500(musb)) {
+		if (musb_dma_sw_mode_select(musb)) {
 			if (request_size < musb_ep->packet_sz)
 				musb_ep->dma->desired_mode = 0;
 			else
@@ -331,7 +331,7 @@ static void txstate(struct musb *musb, struct musb_request *req)
 			}
 		}
 
-		if (is_cppi_enabled(musb)) {
+		if (musb_dma_queue_autoadvance(musb)) {
 			/* program endpoint CSR first, then setup DMA */
 			csr &= ~(MUSB_TXCSR_P_UNDERRUN | MUSB_TXCSR_TXPKTRDY);
 			csr |= MUSB_TXCSR_DMAENAB | MUSB_TXCSR_DMAMODE |
@@ -367,7 +367,7 @@ static void txstate(struct musb *musb, struct musb_request *req)
 				musb_writew(epio, MUSB_TXCSR, csr);
 				/* invariant: prequest->buf is non-null */
 			}
-		} else if (tusb_dma_omap(musb))
+		} else if (musb_dma_engine_managed(musb))
 			use_dma = use_dma && c->channel_program(
 					musb_ep->dma, musb_ep->packet_sz,
 					request->zero,
@@ -554,7 +554,7 @@ static void rxstate(struct musb *musb, struct musb_request *req)
 		return;
 	}
 
-	if (is_cppi_enabled(musb) && is_buffer_mapped(req)) {
+	if (musb_dma_queue_autoadvance(musb) && is_buffer_mapped(req)) {
 		struct dma_controller	*c = musb->dma_controller;
 		struct dma_channel	*channel = musb_ep->dma;
 
@@ -599,7 +599,8 @@ static void rxstate(struct musb *musb, struct musb_request *req)
 			if (!is_buffer_mapped(req))
 				goto buffer_aint_mapped;
 
-			if (musb_dma_inventra(musb)) {
+			if (musb_dma_sw_mode_select(musb) &&
+			    !musb_dma_rx_mode_autoclear(musb)) {
 				struct dma_controller	*c;
 				struct dma_channel	*channel;
 				int			use_dma = 0;
@@ -674,7 +675,7 @@ static void rxstate(struct musb *musb, struct musb_request *req)
 					return;
 			}
 
-			if ((musb_dma_ux500(musb)) &&
+			if (musb_dma_rx_mode_autoclear(musb) &&
 				(request->actual < request->length)) {
 
 				struct dma_controller *c;
@@ -731,7 +732,9 @@ static void rxstate(struct musb *musb, struct musb_request *req)
 
 			fifo_count = min_t(unsigned, len, fifo_count);
 
-			if (tusb_dma_omap(musb)) {
+			/* engine-managed, but not the autoadvancing queue (TUSB) */
+			if (musb_dma_engine_managed(musb) &&
+			    !musb_dma_queue_autoadvance(musb)) {
 				struct dma_controller *c = musb->dma_controller;
 				struct dma_channel *channel = musb_ep->dma;
 				u32 dma_addr = request->dma + request->actual;
@@ -856,8 +859,8 @@ void musb_g_rx(struct musb *musb, u8 epnum)
 
 		request->actual += musb_ep->dma->actual_len;
 
-		if (musb_dma_inventra(musb) || tusb_dma_omap(musb) ||
-		    musb_dma_ux500(musb)) {
+		/* the autoadvancing-queue engine (CPPI) acks short RX in HW */
+		if (!musb_dma_queue_autoadvance(musb)) {
 			/* Autoclear doesn't clear RxPktRdy for short packets */
 			if ((dma->desired_mode == 0 && !hw_ep->rx_double_buffered)
 					|| (dma->actual_len

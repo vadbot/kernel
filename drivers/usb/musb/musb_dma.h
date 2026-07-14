@@ -49,11 +49,17 @@ struct musb_hw_ep;
 #define	is_dma_capable()	(1)
 #endif
 
-#define musb_dma_ux500(musb)		(musb->ops->quirks & MUSB_DMA_UX500)
-#define musb_dma_cppi41(musb)		(musb->ops->quirks & MUSB_DMA_CPPI41)
-#define tusb_dma_omap(musb)		(musb->ops->quirks & MUSB_DMA_TUSB_OMAP)
-#define musb_dma_inventra(musb)		(musb->ops->quirks & MUSB_DMA_INVENTRA)
-#define	is_cppi_enabled(musb)		musb_dma_cppi41(musb)
+/*
+ * DMA behavioral capability accessors. Generic core/host/gadget code asks what
+ * a DMA engine needs, never which engine it is; each glue driver declares these
+ * in its musb_platform_ops.quirks. They are only evaluated inside
+ * is_dma_capable() / musb->dma_controller guarded regions, so PIO-only builds
+ * still fold the surrounding block away.
+ */
+#define musb_dma_sw_mode_select(musb)	 ((musb)->ops->quirks & MUSB_DMA_SW_MODE_SELECT)
+#define musb_dma_engine_managed(musb)	 ((musb)->ops->quirks & MUSB_DMA_ENGINE_MANAGED)
+#define musb_dma_queue_autoadvance(musb) ((musb)->ops->quirks & MUSB_DMA_QUEUE_AUTOADVANCE)
+#define musb_dma_rx_mode_autoclear(musb) ((musb)->ops->quirks & MUSB_DMA_RX_MODE_AUTOCLEAR)
 
 /*
  * DMA channel status ... updated by the dma controller driver whenever that

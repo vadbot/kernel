@@ -23,6 +23,7 @@
 #include "hwbus.h"
 #include "debug.h"
 #include "fwio.h"
+#include "bes2600.h"
 
 static int cw1200_bh(void *arg);
 
@@ -179,16 +180,33 @@ int wsm_release_tx_buffer(struct cw1200_common *priv, int count)
 	return ret;
 }
 
+/* Length in bytes of the next device->host frame, or 0 if none pending.
+ * cw1200 reports it as a 16-bit-word count in the control register; bes2600
+ * reports it directly in bytes in a dedicated register (see below).
+ */
+static size_t cw1200_bh_next_rx_len(struct cw1200_common *priv, u16 ctrl_reg)
+{
+	if (priv->fw_api == CW1200_FW_API_BES2600)
+		return ctrl_reg & BES_TX_NEXT_LEN_MASK;
+
+	return (ctrl_reg & ST90TDS_CONT_NEXT_LEN_MASK) * 2;
+}
+
 static int cw1200_bh_read_ctrl_reg(struct cw1200_common *priv,
 					  u16 *ctrl_reg)
 {
+	u16 reg = ST90TDS_CONTROL_REG_ID;
 	int ret;
 
-	ret = cw1200_reg_read_16(priv,
-			ST90TDS_CONTROL_REG_ID, ctrl_reg);
+	/* bes2600 has no piggybacked control word; the next frame length lives
+	 * in its own register.
+	 */
+	if (priv->fw_api == CW1200_FW_API_BES2600)
+		reg = BES_TX_NEXT_LEN_REG_ID;
+
+	ret = cw1200_reg_read_16(priv, reg, ctrl_reg);
 	if (ret) {
-		ret = cw1200_reg_read_16(priv,
-				ST90TDS_CONTROL_REG_ID, ctrl_reg);
+		ret = cw1200_reg_read_16(priv, reg, ctrl_reg);
 		if (ret)
 			pr_err("[BH] Failed to read control register.\n");
 	}
@@ -254,7 +272,7 @@ static int cw1200_bh_rx_helper(struct cw1200_common *priv,
 	size_t alloc_len;
 	u8 *data;
 
-	read_len = (*ctrl_reg & ST90TDS_CONT_NEXT_LEN_MASK) * 2;
+	read_len = cw1200_bh_next_rx_len(priv, *ctrl_reg);
 	if (!read_len)
 		return 0; /* No more work */
 
@@ -265,10 +283,12 @@ static int cw1200_bh_rx_helper(struct cw1200_common *priv,
 		goto err;
 	}
 
-	/* Add SIZE of PIGGYBACK reg (CONTROL Reg)
-	 * to the NEXT Message length + 2 Bytes for SKB
+	/* cw1200 piggybacks the next control register in the last 2 bytes of
+	 * the transfer; bes2600 does not, so only cw1200 reads those extra
+	 * bytes.
 	 */
-	read_len = read_len + 2;
+	if (priv->fw_api != CW1200_FW_API_BES2600)
+		read_len = read_len + 2;
 
 	alloc_len = priv->hwbus_ops->align_size(
 		priv->hwbus_priv, read_len);
@@ -294,9 +314,15 @@ static int cw1200_bh_rx_helper(struct cw1200_common *priv,
 		goto err;
 	}
 
-	/* Piggyback */
-	*ctrl_reg = __le16_to_cpu(
-		((__le16 *)data)[alloc_len / 2 - 1]);
+	if (priv->fw_api == CW1200_FW_API_BES2600) {
+		/* No piggyback: fetch the next frame length from its register. */
+		*ctrl_reg = 0;
+		cw1200_reg_read_16(priv, BES_TX_NEXT_LEN_REG_ID, ctrl_reg);
+	} else {
+		/* Piggyback */
+		*ctrl_reg = __le16_to_cpu(
+			((__le16 *)data)[alloc_len / 2 - 1]);
+	}
 
 	wsm = (struct wsm_hdr *)data;
 	wsm_len = __le16_to_cpu(wsm->len);
@@ -437,7 +463,11 @@ static int cw1200_bh(void *arg)
 	int ret;
 
 	for (;;) {
-		if (!priv->hw_bufs_used &&
+		/* bes2600 is kept awake for the boot milestone; its low-power
+		 * handling does not use the ST90TDS control register.
+		 */
+		if (priv->fw_api != CW1200_FW_API_BES2600 &&
+		    !priv->hw_bufs_used &&
 		    priv->powersave_enabled &&
 		    !priv->device_can_sleep &&
 		    !atomic_read(&priv->recent_scan)) {
@@ -514,7 +544,8 @@ static int cw1200_bh(void *arg)
 						   timestamp, jiffies);
 					break;
 				}
-			} else if (!priv->device_can_sleep &&
+			} else if (priv->fw_api != CW1200_FW_API_BES2600 &&
+				   !priv->device_can_sleep &&
 				   !atomic_read(&priv->recent_scan)) {
 				pr_debug("[BH] Device wakedown. Timeout.\n");
 				cw1200_reg_write_16(priv,
@@ -524,7 +555,8 @@ static int cw1200_bh(void *arg)
 			goto done;
 		} else if (suspend) {
 			pr_debug("[BH] Device suspend.\n");
-			if (priv->powersave_enabled) {
+			if (priv->fw_api != CW1200_FW_API_BES2600 &&
+			    priv->powersave_enabled) {
 				pr_debug("[BH] Device wakedown. Suspend.\n");
 				cw1200_reg_write_16(priv,
 						    ST90TDS_CONTROL_REG_ID, 0);
@@ -556,12 +588,12 @@ static int cw1200_bh(void *arg)
 			break;
 
 		/* Don't bother trying to rx unless we have data to read */
-		if (ctrl_reg & ST90TDS_CONT_NEXT_LEN_MASK) {
+		if (cw1200_bh_next_rx_len(priv, ctrl_reg)) {
 			ret = cw1200_bh_rx_helper(priv, &ctrl_reg, &tx);
 			if (ret < 0)
 				break;
 			/* Double up here if there's more data.. */
-			if (ctrl_reg & ST90TDS_CONT_NEXT_LEN_MASK) {
+			if (cw1200_bh_next_rx_len(priv, ctrl_reg)) {
 				ret = cw1200_bh_rx_helper(priv, &ctrl_reg, &tx);
 				if (ret < 0)
 					break;
@@ -597,7 +629,7 @@ static int cw1200_bh(void *arg)
 	done_rx:
 		if (priv->bh_error)
 			break;
-		if (ctrl_reg & ST90TDS_CONT_NEXT_LEN_MASK)
+		if (cw1200_bh_next_rx_len(priv, ctrl_reg))
 			goto rx;
 		if (tx)
 			goto tx;

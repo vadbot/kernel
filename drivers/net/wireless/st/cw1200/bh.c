@@ -96,6 +96,15 @@ void cw1200_irq_handler(struct cw1200_common *priv)
 {
 	pr_debug("[BH] irq.\n");
 
+	/* During bes2600 firmware download the device IRQ is used purely as a
+	 * "reply ready" signal for the bootloader handshake, not as a WSM BH
+	 * trigger.
+	 */
+	if (priv->fw_completion_on_irq) {
+		complete(&priv->fw_completion);
+		return;
+	}
+
 	/* Disable Interrupts! */
 	/* NOTE:  hwbus_ops->lock already held */
 	__cw1200_irq_enable(priv, 0);

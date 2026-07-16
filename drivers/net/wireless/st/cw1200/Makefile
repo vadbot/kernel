@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0
 cw1200_core-y := \
 		fwio.o \
+		bes2600.o \
 		txrx.o \
 		main.o \
 		queue.o \

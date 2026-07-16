@@ -18,6 +18,7 @@
 #include <linux/wait.h>
 #include <linux/mutex.h>
 #include <linux/workqueue.h>
+#include <linux/completion.h>
 #include <net/mac80211.h>
 
 #include "queue.h"
@@ -88,6 +89,14 @@ struct cw1200_link_entry {
 	struct sk_buff_head		rx_queue;
 };
 
+/* Firmware/bring-up dialect. The bes2600 SoC embeds a cw1200-like core but
+ * uses a different firmware download protocol and SDIO bring-up handshake.
+ */
+enum cw1200_fw_api {
+	CW1200_FW_API_ORIGINAL = 0,
+	CW1200_FW_API_BES2600,
+};
+
 struct cw1200_common {
 	/* interfaces to the rest of the stack */
 	struct ieee80211_hw		*hw;
@@ -121,6 +130,13 @@ struct cw1200_common {
 	bool				hw_have_5ghz;
 	const struct firmware		*sdd;
 	char                            *sdd_path;
+	enum cw1200_fw_api		fw_api;
+
+	/* bes2600 firmware download uses the device IRQ as a completion
+	 * signal instead of the normal BH path.
+	 */
+	struct completion		fw_completion;
+	bool				fw_completion_on_irq;
 
 	struct cw1200_debug_priv	*debug;
 
@@ -292,8 +308,12 @@ int cw1200_core_probe(const struct hwbus_ops *hwbus_ops,
 		      struct device *pdev,
 		      struct cw1200_common **pself,
 		      int ref_clk, const u8 *macaddr,
-		      const char *sdd_path, bool have_5ghz);
+		      const char *sdd_path, bool have_5ghz,
+		      enum cw1200_fw_api fw_api);
 void cw1200_core_release(struct cw1200_common *self);
+
+/* bes2600.c */
+int bes2600_load_firmware(struct cw1200_common *priv);
 
 #define FWLOAD_BLOCK_SIZE (1024)
 

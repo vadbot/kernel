@@ -303,6 +303,12 @@ int __cw1200_irq_enable(struct cw1200_common *priv, int enable)
 	u16 val16;
 	int ret;
 
+	/* bes2600 delivers a native SDIO interrupt that is always active; it
+	 * has no ST90TDS CONFIG register to toggle here.
+	 */
+	if (priv->fw_api == CW1200_FW_API_BES2600)
+		return 0;
+
 	if (HIF_8601_SILICON == priv->hw_type) {
 		ret = __cw1200_reg_read_32(priv, ST90TDS_CONFIG_REG_ID, &val32);
 		if (ret < 0) {

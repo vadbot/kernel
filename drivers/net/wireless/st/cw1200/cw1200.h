@@ -314,6 +314,7 @@ void cw1200_core_release(struct cw1200_common *self);
 
 /* bes2600.c */
 int bes2600_load_firmware(struct cw1200_common *priv);
+int bes2600_start(struct cw1200_common *priv);
 
 #define FWLOAD_BLOCK_SIZE (1024)
 

@@ -560,10 +560,13 @@ int cw1200_core_probe(const struct hwbus_ops *hwbus_ops,
 	if (err)
 		goto err1;
 
-	if (priv->fw_api == CW1200_FW_API_BES2600)
+	if (priv->fw_api == CW1200_FW_API_BES2600) {
 		err = bes2600_load_firmware(priv);
-	else
+		if (!err)
+			err = bes2600_start(priv);
+	} else {
 		err = cw1200_load_firmware(priv);
+	}
 	if (err)
 		goto err2;
 

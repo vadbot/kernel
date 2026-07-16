@@ -675,6 +675,68 @@ out:
 	return ret;
 }
 
+/* Activate the wifi subsystem once the firmware is running. The MCU only emits
+ * the WSM startup indication after this host->device handshake. Signal mode
+ * only (no BT / no-signal test paths).
+ */
+int bes2600_start(struct cw1200_common *priv)
+{
+	u16 cfg = BES_HOST_INT | BES_SUBSYSTEM_WIFI_ACTIVE;
+	unsigned long deadline = jiffies + 5 * HZ;
+	int ret, retries = 0;
+	u8 *buf;
+
+	buf = kmalloc(1, GFP_KERNEL);
+	if (!buf)
+		return -ENOMEM;
+
+	/* wait for the MCU to come up */
+	for (;;) {
+		ret = cw1200_reg_read(priv, BES_SLAVE_STATUS_REG_ID, buf, 1);
+		if (ret)
+			goto out;
+		if (*buf & BES_SLAVE_STATUS_MCU_READY)
+			break;
+		if (time_after(jiffies, deadline)) {
+			ret = -ETIMEDOUT;
+			goto out;
+		}
+		msleep(10);
+	}
+
+	/* request wifi-subsystem activation (high byte then low byte) and wait
+	 * for the device to acknowledge with WIFI_READY.
+	 */
+	do {
+		*buf = (cfg >> 8) & 0xff;
+		ret = cw1200_reg_write(priv, BES_HOST_INT_REG_ID + 1, buf, 1);
+		if (ret)
+			goto out;
+		*buf = cfg & 0xff;
+		ret = cw1200_reg_write(priv, BES_HOST_INT_REG_ID, buf, 1);
+		if (ret)
+			goto out;
+
+		msleep(25);
+
+		ret = cw1200_reg_read(priv, BES_SLAVE_STATUS_REG_ID, buf, 1);
+		if (ret)
+			goto out;
+	} while (!(*buf & BES_SLAVE_STATUS_WIFI_READY) && ++retries <= 200);
+
+	if (!(*buf & BES_SLAVE_STATUS_WIFI_READY)) {
+		pr_err("bes2600: wifi subsystem activation timed out\n");
+		ret = -ETIMEDOUT;
+		goto out;
+	}
+
+	pr_info("bes2600: wifi subsystem active\n");
+	ret = 0;
+out:
+	kfree(buf);
+	return ret;
+}
+
 int bes2600_load_firmware(struct cw1200_common *priv)
 {
 	const struct firmware *fac_bin;

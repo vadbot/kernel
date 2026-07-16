@@ -47,10 +47,21 @@ struct hwbus_priv {
 	struct sdio_func	*func;
 	struct cw1200_common	*core;
 	const struct cw1200_platform_data_sdio *pdata;
+	struct gpio_desc	*wakeup;
 };
 
+#ifndef SDIO_VENDOR_ID_BES
+#define SDIO_VENDOR_ID_BES		0xbe57
+#endif
+#ifndef SDIO_DEVICE_ID_BES_BES2600
+#define SDIO_DEVICE_ID_BES_BES2600	0x2002
+#endif
+
 static const struct sdio_device_id cw1200_sdio_ids[] = {
-	{ SDIO_DEVICE(SDIO_VENDOR_ID_STE, SDIO_DEVICE_ID_STE_CW1200) },
+	{ SDIO_DEVICE(SDIO_VENDOR_ID_STE, SDIO_DEVICE_ID_STE_CW1200),
+	  .driver_data = CW1200_FW_API_ORIGINAL },
+	{ SDIO_DEVICE(SDIO_VENDOR_ID_BES, SDIO_DEVICE_ID_BES_BES2600),
+	  .driver_data = CW1200_FW_API_BES2600 },
 	{ /* end: all zeroes */			},
 };
 MODULE_DEVICE_TABLE(sdio, cw1200_sdio_ids);
@@ -278,7 +289,11 @@ static const struct hwbus_ops cw1200_sdio_hwbus_ops = {
 static int cw1200_sdio_probe(struct sdio_func *func,
 			     const struct sdio_device_id *id)
 {
+	enum cw1200_fw_api fw_api = id->driver_data;
 	struct hwbus_priv *self;
+	const char *sdd_file;
+	bool have_5ghz;
+	int ref_clk;
 	int status;
 
 	pr_info("cw1200_wlan_sdio: Probe called\n");
@@ -298,6 +313,32 @@ static int cw1200_sdio_probe(struct sdio_func *func,
 	self->pdata = global_plat_data; /* FIXME */
 	self->func = func;
 	sdio_set_drvdata(func, self);
+
+	ref_clk = self->pdata->ref_clk;
+	sdd_file = self->pdata->sdd_file;
+	have_5ghz = self->pdata->have_5ghz;
+
+	if (fw_api == CW1200_FW_API_BES2600) {
+		/* bes2600 boots its own firmware (no SDD/DPLL), always has a
+		 * 5 GHz band, and must be woken before any SDIO access.
+		 */
+		have_5ghz = true;
+		sdd_file = NULL;
+		func->card->quirks |= MMC_QUIRK_BROKEN_BYTE_MODE_512;
+
+		self->wakeup = devm_gpiod_get_optional(&func->dev,
+						       "device-wakeup",
+						       GPIOD_OUT_HIGH);
+		if (IS_ERR(self->wakeup)) {
+			status = PTR_ERR(self->wakeup);
+			sdio_set_drvdata(func, NULL);
+			kfree(self);
+			return status;
+		}
+		if (self->wakeup)
+			mdelay(10);
+	}
+
 	sdio_claim_host(func);
 	sdio_enable_func(func);
 	sdio_release_host(func);
@@ -306,11 +347,8 @@ static int cw1200_sdio_probe(struct sdio_func *func,
 
 	status = cw1200_core_probe(&cw1200_sdio_hwbus_ops,
 				   self, &func->dev, &self->core,
-				   self->pdata->ref_clk,
-				   self->pdata->macaddr,
-				   self->pdata->sdd_file,
-				   self->pdata->have_5ghz,
-				   CW1200_FW_API_ORIGINAL);
+				   ref_clk, self->pdata->macaddr,
+				   sdd_file, have_5ghz, fw_api);
 	if (status) {
 		cw1200_sdio_irq_unsubscribe(self);
 		sdio_claim_host(func);

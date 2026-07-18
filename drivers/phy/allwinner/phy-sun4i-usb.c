@@ -548,6 +548,20 @@ static int sun4i_usb_phy_set_mode(struct phy *_phy,
 	if (new_mode != data->dr_mode) {
 		dev_info(&_phy->dev, "Changing dr_mode to %d\n", new_mode);
 		data->dr_mode = new_mode;
+
+		/*
+		 * When a role switch consumer has claimed the port, id/vbus
+		 * are derived from usb_role and a dr_mode change cannot
+		 * affect the routing -- skip the forced session end.  The
+		 * EHCI0/OHCI0 probes set host mode on phy0 via
+		 * usb_add_hcd() and would otherwise each cause a spurious
+		 * 1s disconnect pulse of the running gadget session during
+		 * boot.  An *unchanged* mode still falls through below:
+		 * sunxi_musb_recover() calls set_mode with the current mode
+		 * specifically to force a session end.
+		 */
+		if (data->usb_role >= 0)
+			return 0;
 	}
 
 	data->id_det = -1; /* Force reprocessing of id */

@@ -709,6 +709,25 @@ static int sun4i_usb_role_set(struct usb_role_switch *sw, enum usb_role role)
 {
 	struct sun4i_usb_phy_data *data = usb_role_switch_get_drvdata(sw);
 
+	/*
+	 * When the port stops being routed to the host controllers (id 0 -> 1)
+	 * the forced vbus_det typically stays 1 the whole time, so musb never
+	 * sees a vbus edge and its session stays dead -- the gadget does not
+	 * come up until the cable is physically replugged.  This happens e.g.
+	 * on boot with the cable attached: EHCI0/OHCI0 probe flips phy0 to
+	 * host mode via usb_add_hcd()'s phy_set_mode(PHY_MODE_USB_HOST)
+	 * before the type-c driver claims the role switch.  Mirror
+	 * sun4i_usb_phy_set_mode(): force a full id reprocess and a session
+	 * end (vbus_det pulse) for transitions that enter or leave host
+	 * routing.  Plain NONE <-> DEVICE changes keep the fast path, the
+	 * vbus_det edge alone is enough there.
+	 */
+	if (data->usb_role != role &&
+	    (role == USB_ROLE_HOST || data->id_det == 0)) {
+		data->id_det = -1;
+		data->force_session_end = true;
+	}
+
 	data->usb_role = role;
 	queue_delayed_work(system_wq, &data->detect, 0);
 

@@ -134,6 +134,21 @@ static int sun4i_clkevt_set_periodic(struct clock_event_device *evt)
 	return 0;
 }
 
+static int sun4i_clkevt_check_armed(void __iomem *base, u8 timer)
+{
+	if (sun4i_clkevt_wait_reload(base, timer))
+		return -ETIME;
+
+	/* Single mode clears the enable bit once the interval is reached. */
+	if (!(readl(base + TIMER_CTL_REG(timer)) & TIMER_CTL_ENABLE))
+		return -ETIME;
+
+	if (!readl(base + TIMER_CNTVAL_REG(timer)))
+		return -ETIME;
+
+	return 0;
+}
+
 static int sun4i_clkevt_next_event(unsigned long evt,
 				   struct clock_event_device *clkevt)
 {
@@ -143,7 +158,7 @@ static int sun4i_clkevt_next_event(unsigned long evt,
 	sun4i_clkevt_time_setup(timer_of_base(to), 0, evt - TIMER_SYNC_TICKS);
 	sun4i_clkevt_time_start(timer_of_base(to), 0, false);
 
-	return 0;
+	return sun4i_clkevt_check_armed(timer_of_base(to), 0);
 }
 
 static void sun4i_timer_clear_interrupt(void __iomem *base)

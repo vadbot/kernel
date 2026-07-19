@@ -1464,12 +1464,11 @@ static int musb_rx_dma_iso_cppi41(struct dma_controller *dma,
 {
 	struct dma_channel *channel = hw_ep->rx_channel;
 	void __iomem *epio = hw_ep->regs;
-	dma_addr_t *buf;
+	dma_addr_t buf;
 	u32 length;
 	u16 val;
 
-	buf = (void *)urb->iso_frame_desc[qh->iso_idx].offset +
-		(u32)urb->transfer_dma;
+	buf = urb->transfer_dma + urb->iso_frame_desc[qh->iso_idx].offset;
 
 	length = urb->iso_frame_desc[qh->iso_idx].length;
 
@@ -1478,7 +1477,7 @@ static int musb_rx_dma_iso_cppi41(struct dma_controller *dma,
 	musb_writew(hw_ep->regs, MUSB_RXCSR, val);
 
 	return dma->channel_program(channel, qh->maxpacket, 0,
-				   (u32)buf, length);
+				   buf, length);
 }
 
 /* Host side RX (IN) using Mentor DMA works as follows:

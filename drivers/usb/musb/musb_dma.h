@@ -52,9 +52,14 @@ struct musb_hw_ep;
 /*
  * DMA behavioral capability accessors. Generic core/host/gadget code asks what
  * a DMA engine needs, never which engine it is; each glue driver declares these
- * in its musb_platform_ops.quirks. They are only evaluated inside
- * is_dma_capable() / musb->dma_controller guarded regions, so PIO-only builds
- * still fold the surrounding block away.
+ * in its musb_platform_ops.quirks.
+ *
+ * A glue declares its quirks statically, so they say what its engine would need
+ * if it were driving the transfer -- not that it is. DMA may be off for this
+ * build (MUSB_PIO_ONLY), for this boot (use_dma=0), for this SoC (dma_init
+ * returned NULL) or just for this request (not mapped). Callers must therefore
+ * pair these with is_dma_capable(), musb->dma_controller, a live channel or
+ * is_buffer_mapped(), or PIO transfers end up taking DMA-shaped paths.
  */
 #define musb_dma_sw_mode_select(musb)	 ((musb)->ops->quirks & MUSB_DMA_SW_MODE_SELECT)
 #define musb_dma_engine_managed(musb)	 ((musb)->ops->quirks & MUSB_DMA_ENGINE_MANAGED)

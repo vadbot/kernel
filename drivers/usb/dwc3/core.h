@@ -1058,6 +1058,12 @@ struct dwc3_glue_ops {
  * @dr_mode: requested mode of operation
  * @current_dr_role: current role of operation when in dual-role mode
  * @desired_dr_role: desired role of operation when in dual-role mode
+ * @current_dr_connected: set if a cable is currently known to be connected
+ * @desired_dr_connected: set if a cable is desired to be considered connected.
+ *			  Tracked separately from @desired_dr_role because the
+ *			  role does not change when a cable is unplugged from
+ *			  and replugged into the same kind of port, yet the
+ *			  transition still has to be acted upon.
  * @edev: extcon handle
  * @edev_nb: extcon notifier
  * @hsphy_mode: UTMI phy mode, one of following:
@@ -1267,6 +1273,8 @@ struct dwc3 {
 	enum usb_dr_mode	dr_mode;
 	u32			current_dr_role;
 	u32			desired_dr_role;
+	bool			current_dr_connected;
+	bool			desired_dr_connected;
 	struct extcon_dev	*edev;
 	struct notifier_block	edev_nb;
 	enum usb_phy_interface	hsphy_mode;
@@ -1620,6 +1628,7 @@ struct dwc3_gadget_ep_cmd_params {
 /* prototypes */
 void dwc3_set_prtcap(struct dwc3 *dwc, u32 mode, bool ignore_susphy);
 void dwc3_set_mode(struct dwc3 *dwc, u32 mode);
+void dwc3_set_mode_connected(struct dwc3 *dwc, u32 mode, bool connected);
 u32 dwc3_core_fifo_space(struct dwc3_ep *dep, u8 type);
 
 #define DWC3_IP_IS(_ip)							\

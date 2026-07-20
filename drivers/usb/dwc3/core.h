@@ -1187,6 +1187,12 @@ struct dwc3_glue_ops {
  *	3	- Reserved
  * @dis_metastability_quirk: set to disable metastability quirk.
  * @dis_split_quirk: set to disable split boundary.
+ * @usb3_phy_power_cycle: set if the USB3 PHY has to be power cycled whenever
+ *			  the role or the cable connection state changes, and
+ *			  left powered off while no cable is connected. Needed
+ *			  on platforms whose Type-C PHY can only pick up the
+ *			  plug orientation while it is being powered on, and
+ *			  only while the controller is held in reset.
  * @enable_usb2_transceiver_delay: Set to insert a delay before the
  *			assertion of the TxValid signal during a HS Chirp.
  * @sys_wakeup: set if the device may do system wakeup.
@@ -1447,6 +1453,7 @@ struct dwc3 {
 	unsigned		dis_metastability_quirk:1;
 
 	unsigned		dis_split_quirk:1;
+	unsigned		usb3_phy_power_cycle:1;
 	unsigned		enable_usb2_transceiver_delay:1;
 	unsigned		async_callbacks:1;
 	unsigned		sys_wakeup:1;

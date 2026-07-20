@@ -419,28 +419,56 @@ void dwc3_otg_update(struct dwc3 *dwc, bool ignore_idstatus)
 
 static void dwc3_drd_update(struct dwc3 *dwc)
 {
+	unsigned long flags;
+	bool connected = true;
+	bool changed;
+	u32 mode;
 	int id;
 
-	if (dwc->edev) {
-		id = extcon_get_state(dwc->edev, EXTCON_USB_HOST);
-		if (id < 0)
-			id = 0;
-		dwc3_set_mode(dwc, id ?
-			      DWC3_GCTL_PRTCAP_HOST :
-			      DWC3_GCTL_PRTCAP_DEVICE);
-	}
+	if (!dwc->edev)
+		return;
+
+	id = extcon_get_state(dwc->edev, EXTCON_USB_HOST);
+	if (id < 0)
+		id = 0;
+
+	mode = id ? DWC3_GCTL_PRTCAP_HOST : DWC3_GCTL_PRTCAP_DEVICE;
+
+	/*
+	 * EXTCON_USB is what tells a device mode cable apart from no cable at
+	 * all. Boards that do not need the distinction ignore it and keep
+	 * assuming a cable is always connected, as before.
+	 */
+	if (dwc->usb3_phy_power_cycle)
+		connected = id || extcon_get_state(dwc->edev, EXTCON_USB) > 0;
+
+	/*
+	 * All cable types are subscribed to, but only the ones read above make
+	 * any difference here. Drop the rest rather than queueing work that
+	 * would only find that there is nothing to do.
+	 */
+	spin_lock_irqsave(&dwc->lock, flags);
+	changed = mode != dwc->desired_dr_role ||
+		  connected != dwc->desired_dr_connected;
+	spin_unlock_irqrestore(&dwc->lock, flags);
+
+	if (!changed)
+		return;
+
+	dwc3_pre_set_role(dwc, id ? USB_ROLE_HOST : USB_ROLE_DEVICE);
+	dwc3_set_mode_connected(dwc, mode, connected);
 }
 
 static int dwc3_drd_notifier(struct notifier_block *nb,
 			     unsigned long event, void *ptr)
 {
 	struct dwc3 *dwc = container_of(nb, struct dwc3, edev_nb);
-	u32 mode = event ? DWC3_GCTL_PRTCAP_HOST : DWC3_GCTL_PRTCAP_DEVICE;
-	enum usb_role role = mode == DWC3_GCTL_PRTCAP_HOST ?
-				     USB_ROLE_HOST : USB_ROLE_DEVICE;
 
-	dwc3_pre_set_role(dwc, role);
-	dwc3_set_mode(dwc, mode);
+	/*
+	 * The notifier for all cable types is not told which one changed, so
+	 * the state has to be re-read rather than derived from @event.
+	 */
+	dwc3_drd_update(dwc);
 
 	return NOTIFY_DONE;
 }
@@ -451,6 +479,7 @@ static int dwc3_usb_role_switch_set(struct usb_role_switch *sw,
 				    enum usb_role role)
 {
 	struct dwc3 *dwc = usb_role_switch_get_drvdata(sw);
+	bool connected = true;
 	u32 mode;
 
 	switch (role) {
@@ -461,6 +490,11 @@ static int dwc3_usb_role_switch_set(struct usb_role_switch *sw,
 		mode = DWC3_GCTL_PRTCAP_DEVICE;
 		break;
 	default:
+		/*
+		 * Keep falling back to role_switch_default_mode, but remember
+		 * that nothing is actually connected.
+		 */
+		connected = !dwc->usb3_phy_power_cycle;
 		if (dwc->role_switch_default_mode == USB_DR_MODE_HOST)
 			mode = DWC3_GCTL_PRTCAP_HOST;
 		else
@@ -469,7 +503,7 @@ static int dwc3_usb_role_switch_set(struct usb_role_switch *sw,
 	}
 
 	dwc3_pre_set_role(dwc, role);
-	dwc3_set_mode(dwc, mode);
+	dwc3_set_mode_connected(dwc, mode, connected);
 	return 0;
 }
 
@@ -480,6 +514,11 @@ static enum usb_role dwc3_usb_role_switch_get(struct usb_role_switch *sw)
 	enum usb_role role;
 
 	spin_lock_irqsave(&dwc->lock, flags);
+	if (!dwc->current_dr_connected) {
+		role = USB_ROLE_NONE;
+		goto unlock;
+	}
+
 	switch (dwc->current_dr_role) {
 	case DWC3_GCTL_PRTCAP_HOST:
 		role = USB_ROLE_HOST;
@@ -497,6 +536,7 @@ static enum usb_role dwc3_usb_role_switch_get(struct usb_role_switch *sw)
 			role = USB_ROLE_DEVICE;
 		break;
 	}
+unlock:
 	spin_unlock_irqrestore(&dwc->lock, flags);
 	return role;
 }
@@ -553,8 +593,12 @@ int dwc3_drd_init(struct dwc3 *dwc)
 
 	if (dwc->edev) {
 		dwc->edev_nb.notifier_call = dwc3_drd_notifier;
-		ret = extcon_register_notifier(dwc->edev, EXTCON_USB_HOST,
-					       &dwc->edev_nb);
+		/*
+		 * EXTCON_USB has to be watched besides EXTCON_USB_HOST to tell
+		 * a disconnect apart from device mode, so subscribe to all
+		 * cable types and let dwc3_drd_update() ignore the rest.
+		 */
+		ret = extcon_register_notifier_all(dwc->edev, &dwc->edev_nb);
 		if (ret < 0) {
 			dev_err(dwc->dev, "couldn't register cable notifier\n");
 			return ret;
@@ -601,8 +645,7 @@ void dwc3_drd_exit(struct dwc3 *dwc)
 		usb_role_switch_unregister(dwc->role_sw);
 
 	if (dwc->edev)
-		extcon_unregister_notifier(dwc->edev, EXTCON_USB_HOST,
-					   &dwc->edev_nb);
+		extcon_unregister_notifier_all(dwc->edev, &dwc->edev_nb);
 
 	cancel_work_sync(&dwc->drd_work);
 

@@ -193,7 +193,11 @@ static void __dwc3_set_mode(struct work_struct *work)
 	if (desired_dr_role == DWC3_GCTL_PRTCAP_OTG && dwc->edev)
 		goto out;
 
-	switch (dwc->current_dr_role) {
+	/*
+	 * Nothing was brought up for a role entered while no cable was
+	 * connected, so there is nothing to tear down either.
+	 */
+	switch (dwc->current_dr_connected ? dwc->current_dr_role : 0) {
 	case DWC3_GCTL_PRTCAP_HOST:
 		dwc3_host_exit(dwc);
 		break;
@@ -217,11 +221,44 @@ static void __dwc3_set_mode(struct work_struct *work)
 	 * Only perform GCTL.CoreSoftReset when there's DRD role switching.
 	 */
 	if (dwc->current_dr_role && ((DWC3_IP_IS(DWC3) ||
-			DWC3_VER_IS_PRIOR(DWC31, 190A)) &&
+			DWC3_VER_IS_PRIOR(DWC31, 190A) ||
+			dwc->usb3_phy_power_cycle) &&
 			desired_dr_role != DWC3_GCTL_PRTCAP_OTG)) {
 		reg = dwc3_readl(dwc, DWC3_GCTL);
 		reg |= DWC3_GCTL_CORESOFTRESET;
 		dwc3_writel(dwc, DWC3_GCTL, reg);
+
+		/*
+		 * The USB3 PHY may only be reconfigured while the controller is
+		 * held in reset, so do it here, between asserting and
+		 * deasserting GCTL.CoreSoftReset.
+		 *
+		 * The PHY is left powered off while no cable is connected, both
+		 * to save power and so that it picks up the current Type-C plug
+		 * orientation when it is powered on again at plug-in.
+		 */
+		if (dwc->usb3_phy_power_cycle) {
+			if (dwc->usb3_phy_powered) {
+				for (i = 0; i < dwc->num_usb3_ports; i++)
+					phy_power_off(dwc->usb3_generic_phy[i]);
+
+				dwc->usb3_phy_powered = false;
+			}
+
+			if (desired_dr_connected) {
+				for (i = 0; i < dwc->num_usb3_ports; i++) {
+					ret = phy_power_on(dwc->usb3_generic_phy[i]);
+					if (ret < 0) {
+						dev_err(dwc->dev, "failed to power on usb3 phy %d\n", i);
+						while (--i >= 0)
+							phy_power_off(dwc->usb3_generic_phy[i]);
+						break;
+					}
+				}
+
+				dwc->usb3_phy_powered = i == dwc->num_usb3_ports;
+			}
+		}
 
 		/*
 		 * Wait for internal clocks to synchronized. DWC_usb31 and
@@ -251,7 +288,12 @@ static void __dwc3_set_mode(struct work_struct *work)
 
 	spin_unlock_irqrestore(&dwc->lock, flags);
 
-	switch (desired_dr_role) {
+	/*
+	 * With no cable connected the USB3 PHY is powered off, so there is
+	 * nothing to bring up on top of it. Leave the controller idle until a
+	 * cable shows up.
+	 */
+	switch (desired_dr_connected ? desired_dr_role : 0) {
 	case DWC3_GCTL_PRTCAP_HOST:
 		ret = dwc3_host_init(dwc);
 		if (ret) {
@@ -1903,6 +1945,9 @@ static void dwc3_get_properties(struct dwc3 *dwc)
 
 	dwc->dis_split_quirk = device_property_read_bool(dev,
 				"snps,dis-split-quirk");
+
+	dwc->usb3_phy_power_cycle = device_property_read_bool(dev,
+				"usb3-phy-power-cycle-on-role-change");
 
 	dwc->lpm_nyet_threshold = lpm_nyet_threshold;
 	dwc->tx_de_emphasis = tx_de_emphasis;

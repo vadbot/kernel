@@ -169,11 +169,13 @@ static void __dwc3_set_mode(struct work_struct *work)
 	int ret;
 	u32 reg;
 	u32 desired_dr_role;
+	bool desired_dr_connected;
 	int i;
 
 	mutex_lock(&dwc->mutex);
 	spin_lock_irqsave(&dwc->lock, flags);
 	desired_dr_role = dwc->desired_dr_role;
+	desired_dr_connected = dwc->desired_dr_connected;
 	spin_unlock_irqrestore(&dwc->lock, flags);
 
 	pm_runtime_get_sync(dwc->dev);
@@ -184,7 +186,8 @@ static void __dwc3_set_mode(struct work_struct *work)
 	if (!desired_dr_role)
 		goto out;
 
-	if (desired_dr_role == dwc->current_dr_role)
+	if (desired_dr_role == dwc->current_dr_role &&
+	    desired_dr_connected == dwc->current_dr_connected)
 		goto out;
 
 	if (desired_dr_role == DWC3_GCTL_PRTCAP_OTG && dwc->edev)
@@ -244,6 +247,7 @@ static void __dwc3_set_mode(struct work_struct *work)
 	 */
 	dwc3_enable_susphy(dwc, false);
 	dwc3_set_prtcap(dwc, desired_dr_role, true);
+	dwc->current_dr_connected = desired_dr_connected;
 
 	spin_unlock_irqrestore(&dwc->lock, flags);
 
@@ -295,7 +299,7 @@ out:
 	mutex_unlock(&dwc->mutex);
 }
 
-void dwc3_set_mode(struct dwc3 *dwc, u32 mode)
+void dwc3_set_mode_connected(struct dwc3 *dwc, u32 mode, bool connected)
 {
 	unsigned long flags;
 
@@ -304,9 +308,15 @@ void dwc3_set_mode(struct dwc3 *dwc, u32 mode)
 
 	spin_lock_irqsave(&dwc->lock, flags);
 	dwc->desired_dr_role = mode;
+	dwc->desired_dr_connected = connected;
 	spin_unlock_irqrestore(&dwc->lock, flags);
 
 	queue_work(system_freezable_wq, &dwc->drd_work);
+}
+
+void dwc3_set_mode(struct dwc3 *dwc, u32 mode)
+{
+	dwc3_set_mode_connected(dwc, mode, true);
 }
 
 u32 dwc3_core_fifo_space(struct dwc3_ep *dep, u8 type)
@@ -1665,6 +1675,12 @@ static int dwc3_core_init_mode(struct dwc3 *dwc)
 		break;
 	case USB_DR_MODE_OTG:
 		INIT_WORK(&dwc->drd_work, __dwc3_set_mode);
+		/*
+		 * Default to "connected", which is what dwc3_set_mode() implies.
+		 * Only users that can actually tell a cable apart from no cable
+		 * ever clear this, via dwc3_set_mode_connected().
+		 */
+		dwc->current_dr_connected = true;
 		ret = dwc3_drd_init(dwc);
 		if (ret)
 			return dev_err_probe(dev, ret, "failed to initialize dual-role\n");

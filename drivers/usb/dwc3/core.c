@@ -197,10 +197,19 @@ static void __dwc3_set_mode(struct work_struct *work)
 	role_changed = desired_dr_role != dwc->current_dr_role;
 
 	/*
-	 * Nothing was brought up for a role entered while no cable was
-	 * connected, so there is nothing to tear down either.
+	 * Entering and leaving a role registers and unregisters the gadget or
+	 * the host, so it has to follow the role and nothing else. A cable
+	 * coming or going does not change the role, and must not take the UDC
+	 * away from userspace: the controller is parked below instead, the way
+	 * the runtime PM path does it.
 	 */
-	switch (dwc->current_dr_connected ? dwc->current_dr_role : 0) {
+	if (!role_changed && dwc->current_dr_role == DWC3_GCTL_PRTCAP_DEVICE &&
+	    dwc->current_dr_connected) {
+		dwc3_gadget_suspend(dwc);
+		dwc3_event_buffers_cleanup(dwc);
+	}
+
+	switch (role_changed ? dwc->current_dr_role : 0) {
 	case DWC3_GCTL_PRTCAP_HOST:
 		dwc3_host_exit(dwc);
 		break;
@@ -291,16 +300,7 @@ static void __dwc3_set_mode(struct work_struct *work)
 
 	spin_unlock_irqrestore(&dwc->lock, flags);
 
-	/*
-	 * Entering a role registers the gadget or the host, which has to happen
-	 * even with no cable connected so that userspace can bind a gadget
-	 * driver to the UDC before anything is plugged in.
-	 *
-	 * A connection change within the same role is different: the USB3 PHY
-	 * has just been powered off, so there is nothing to bring up on top of
-	 * it, and the role is already entered anyway.
-	 */
-	switch (desired_dr_connected || role_changed ? desired_dr_role : 0) {
+	switch (role_changed ? desired_dr_role : 0) {
 	case DWC3_GCTL_PRTCAP_HOST:
 		ret = dwc3_host_init(dwc);
 		if (ret) {
@@ -341,6 +341,20 @@ static void __dwc3_set_mode(struct work_struct *work)
 		break;
 	default:
 		break;
+	}
+
+	/*
+	 * GCTL.CoreSoftReset above wiped the controller state, so put it back
+	 * for a cable that just showed up. The gadget stays registered
+	 * throughout, only its pullup follows the cable.
+	 */
+	if (!role_changed && desired_dr_role == DWC3_GCTL_PRTCAP_DEVICE &&
+	    desired_dr_connected) {
+		dwc3_core_soft_reset(dwc);
+		dwc3_event_buffers_setup(dwc);
+		phy_set_mode(dwc->usb2_generic_phy[0], PHY_MODE_USB_DEVICE);
+		phy_set_mode(dwc->usb3_generic_phy[0], PHY_MODE_USB_DEVICE);
+		dwc3_gadget_resume(dwc);
 	}
 
 out:

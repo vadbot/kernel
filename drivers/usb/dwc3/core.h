@@ -1077,6 +1077,10 @@ struct dwc3_glue_ops {
  * @usb3_generic_phy: pointer to array of USB3 PHYs
  * @num_usb2_ports: number of USB2 ports
  * @num_usb3_ports: number of USB3 ports
+ * @usb3_phy_powered: flag to indicate that the USB3 PHYs are powered on. The
+ *		      USB3 PHYs may be powered off independently of the rest of
+ *		      the controller, so their state has to be tracked to keep
+ *		      the phy_power_on()/phy_power_off() calls balanced.
  * @phys_ready: flag to indicate that PHYs are ready
  * @ulpi: pointer to ulpi interface
  * @ulpi_ready: flag to indicate that ULPI is initialized
@@ -1249,6 +1253,8 @@ struct dwc3 {
 
 	u8			num_usb2_ports;
 	u8			num_usb3_ports;
+
+	bool			usb3_phy_powered;
 
 	bool			phys_ready;
 

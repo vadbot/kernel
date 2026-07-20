@@ -49,11 +49,13 @@
 #include <linux/of_address.h>
 #include <linux/of_platform.h>
 #include <linux/platform_device.h>
+#include <linux/property.h>
 #include <linux/regmap.h>
 #include <linux/reset.h>
 
 #include <linux/mfd/syscon.h>
 #include <linux/phy/phy.h>
+#include <linux/usb/typec_mux.h>
 
 #define CMN_SSM_BANDGAP			(0x21 << 2)
 #define CMN_SSM_BIAS			(0x22 << 2)
@@ -384,6 +386,14 @@ struct rockchip_typec_phy {
 
 	bool flip;
 	u8 mode;
+
+	/*
+	 * Optional Type-C orientation switch. When one is registered the plug
+	 * orientation is taken from it instead of from the extcon polarity
+	 * property, so that it no longer has to be re-read on every power_on.
+	 */
+	struct typec_switch_dev *sw;
+	bool sw_flip;
 };
 
 struct phy_reg {
@@ -838,16 +848,66 @@ static int tcphy_get_mode(struct rockchip_typec_phy *tcphy)
 			mode |= MODE_DFP_USB;
 	}
 
-	ret = extcon_get_property(edev, id, EXTCON_PROP_USB_TYPEC_POLARITY,
-				  &property);
-	if (ret) {
-		dev_err(tcphy->dev, "get polarity property failed\n");
-		return ret;
+	if (tcphy->sw) {
+		tcphy->flip = tcphy->sw_flip;
+	} else {
+		ret = extcon_get_property(edev, id,
+					  EXTCON_PROP_USB_TYPEC_POLARITY,
+					  &property);
+		if (ret) {
+			dev_err(tcphy->dev, "get polarity property failed\n");
+			return ret;
+		}
+
+		tcphy->flip = property.intval ? 1 : 0;
 	}
 
-	tcphy->flip = property.intval ? 1 : 0;
-
 	return mode;
+}
+
+static int tcphy_orien_sw_set(struct typec_switch_dev *sw,
+			      enum typec_orientation orien)
+{
+	struct rockchip_typec_phy *tcphy = typec_switch_get_drvdata(sw);
+
+	mutex_lock(&tcphy->lock);
+
+	/*
+	 * TYPEC_ORIENTATION_NONE only means the cable is gone. The PHY is
+	 * powered off through phy_power_off() in that case, and the last
+	 * orientation is kept so that nothing reads a stale value from a
+	 * half-updated state.
+	 */
+	if (orien != TYPEC_ORIENTATION_NONE)
+		tcphy->sw_flip = orien == TYPEC_ORIENTATION_REVERSE;
+
+	mutex_unlock(&tcphy->lock);
+
+	return 0;
+}
+
+static void tcphy_orien_switch_unregister(void *data)
+{
+	struct rockchip_typec_phy *tcphy = data;
+
+	typec_switch_unregister(tcphy->sw);
+}
+
+static int tcphy_setup_orien_switch(struct rockchip_typec_phy *tcphy)
+{
+	struct typec_switch_desc sw_desc = { };
+
+	sw_desc.drvdata = tcphy;
+	sw_desc.fwnode = dev_fwnode(tcphy->dev);
+	sw_desc.set = tcphy_orien_sw_set;
+
+	tcphy->sw = typec_switch_register(tcphy->dev, &sw_desc);
+	if (IS_ERR(tcphy->sw))
+		return dev_err_probe(tcphy->dev, PTR_ERR(tcphy->sw),
+				     "failed to register orientation switch\n");
+
+	return devm_add_action_or_reset(tcphy->dev,
+					tcphy_orien_switch_unregister, tcphy);
 }
 
 static int tcphy_cfg_usb3_to_usb2_only(struct rockchip_typec_phy *tcphy,
@@ -1156,6 +1216,12 @@ static int rockchip_typec_phy_probe(struct platform_device *pdev)
 				dev_err(dev, "Invalid or missing extcon\n");
 			return PTR_ERR(tcphy->extcon);
 		}
+	}
+
+	if (device_property_present(dev, "orientation-switch")) {
+		ret = tcphy_setup_orien_switch(tcphy);
+		if (ret)
+			return ret;
 	}
 
 	pm_runtime_enable(dev);

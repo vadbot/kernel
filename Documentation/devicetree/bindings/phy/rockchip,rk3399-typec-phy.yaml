@@ -26,6 +26,18 @@ properties:
 
   extcon: true
 
+  orientation-switch:
+    description: Marks the PHY as a Type-C orientation switch, so that the
+      plug orientation is taken from the connector's orientation-switch
+      instead of from the extcon polarity property.
+    type: boolean
+
+  port:
+    $ref: /schemas/graph.yaml#/properties/port
+    description: Connection to the USB Type-C connector that the switch
+      states are taken from. The dp-port and usb3-port ports describe where
+      the lanes go, this one describes which connector drives them.
+
   power-domains:
     maxItems: 1
 

@@ -356,6 +356,15 @@ properties:
     minimum: 1
     maximum: 16
 
+  usb3-phy-power-cycle-on-role-change:
+    description: Determines if the USB3 PHY has to be powered off and powered on
+      again whenever the dual-role role or the cable connection state changes,
+      and left powered off while no cable is connected. Some Type-C PHYs latch
+      the plug orientation while they are being powered on, and can only do so
+      while the controller is held in reset, so they can not be reconfigured
+      without the controller driver's cooperation. Needed on RK3399.
+    type: boolean
+
   tx-fifo-resize:
     description: Determines if the TX fifos can be dynamically resized depending
       on the number of IN endpoints used and if bursting is supported.  This

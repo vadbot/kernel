@@ -235,7 +235,15 @@ static void __dwc3_set_mode(struct work_struct *work)
 
 	spin_lock_irqsave(&dwc->lock, flags);
 
-	dwc3_set_prtcap(dwc, desired_dr_role, false);
+	/*
+	 * Leaving the old role enabled SUSPHY, and re-initializing the new one
+	 * requires it to be disabled. dwc3_set_prtcap() only does that when the
+	 * value already in GCTL.PrtCapDir differs from the one being set, which
+	 * is not the same question, so do it here and tell dwc3_set_prtcap() to
+	 * keep its hands off.
+	 */
+	dwc3_enable_susphy(dwc, false);
+	dwc3_set_prtcap(dwc, desired_dr_role, true);
 
 	spin_unlock_irqrestore(&dwc->lock, flags);
 

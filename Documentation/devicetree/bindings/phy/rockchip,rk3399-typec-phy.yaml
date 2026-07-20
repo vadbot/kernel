@@ -26,6 +26,12 @@ properties:
 
   extcon: true
 
+  mode-switch:
+    description: Marks the PHY as a Type-C mode mux, so that what the lanes
+      carry is taken from the connector's mode-switch instead of from the
+      extcon cables.
+    type: boolean
+
   orientation-switch:
     description: Marks the PHY as a Type-C orientation switch, so that the
       plug orientation is taken from the connector's orientation-switch

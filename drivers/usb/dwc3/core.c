@@ -170,6 +170,7 @@ static void __dwc3_set_mode(struct work_struct *work)
 	u32 reg;
 	u32 desired_dr_role;
 	bool desired_dr_connected;
+	bool role_changed;
 	int i;
 
 	mutex_lock(&dwc->mutex);
@@ -192,6 +193,8 @@ static void __dwc3_set_mode(struct work_struct *work)
 
 	if (desired_dr_role == DWC3_GCTL_PRTCAP_OTG && dwc->edev)
 		goto out;
+
+	role_changed = desired_dr_role != dwc->current_dr_role;
 
 	/*
 	 * Nothing was brought up for a role entered while no cable was
@@ -289,11 +292,15 @@ static void __dwc3_set_mode(struct work_struct *work)
 	spin_unlock_irqrestore(&dwc->lock, flags);
 
 	/*
-	 * With no cable connected the USB3 PHY is powered off, so there is
-	 * nothing to bring up on top of it. Leave the controller idle until a
-	 * cable shows up.
+	 * Entering a role registers the gadget or the host, which has to happen
+	 * even with no cable connected so that userspace can bind a gadget
+	 * driver to the UDC before anything is plugged in.
+	 *
+	 * A connection change within the same role is different: the USB3 PHY
+	 * has just been powered off, so there is nothing to bring up on top of
+	 * it, and the role is already entered anyway.
 	 */
-	switch (desired_dr_connected ? desired_dr_role : 0) {
+	switch (desired_dr_connected || role_changed ? desired_dr_role : 0) {
 	case DWC3_GCTL_PRTCAP_HOST:
 		ret = dwc3_host_init(dwc);
 		if (ret) {

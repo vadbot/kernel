@@ -2827,6 +2827,20 @@ static int dwc3_gadget_pullup(struct usb_gadget *g, int is_on)
 	dwc->softconnect = is_on;
 
 	/*
+	 * The UDC core connects as soon as a gadget driver binds, because it
+	 * assumes VBUS is present until told otherwise, and it can only be
+	 * told once the gadget is registered. On a port that powers its PHYs
+	 * down while nothing is plugged in, that would run the endpoint setup
+	 * against a PHY that is off and fail the bind.
+	 *
+	 * Record the request and let the connection state drive it instead.
+	 * __dwc3_set_mode() reports that state, so the pullup follows the
+	 * cable either way.
+	 */
+	if (is_on && dwc->dr_mode == USB_DR_MODE_OTG && !dwc->current_dr_connected)
+		return 0;
+
+	/*
 	 * Avoid issuing a runtime resume if the device is already in the
 	 * suspended state during gadget disconnect.  DWC3 gadget was already
 	 * halted/stopped during runtime suspend.

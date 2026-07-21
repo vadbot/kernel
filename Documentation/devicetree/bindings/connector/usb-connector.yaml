@@ -153,6 +153,15 @@ properties:
       is only necessary if there are no other means to discover supported
       alternative modes (e.g. through the UCSI firmware interface).
 
+  displayport:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description:
+      The DisplayPort controller that drives this connector when the
+      DisplayPort alternate mode is entered. Needed when the alternate mode's
+      HPD does not reach a pin the controller can read, so that it can be
+      reported to it out of band instead. Leave it out when the controller is
+      wired to the connector directly rather than through an alternate mode.
+
   altmodes:
     type: object
     description: List of Alternative Modes supported by the schematics on the

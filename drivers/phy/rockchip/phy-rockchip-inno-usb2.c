@@ -693,6 +693,9 @@ static bool rockchip_usb2phy_host_mode(struct rockchip_usb2phy *rphy,
 	return extcon_get_state(rphy->edev, EXTCON_USB_HOST) > 0;
 }
 
+static void rockchip_chg_detect_cancel(struct rockchip_usb2phy *rphy,
+				      struct rockchip_usb2phy_port *rport);
+
 static int rockchip_usb2phy_set_mode(struct phy *phy, enum phy_mode mode,
 				     int submode)
 {
@@ -726,6 +729,14 @@ static int rockchip_usb2phy_set_mode(struct phy *phy, enum phy_mode mode,
 
 	dev_err(&rport->phy->dev, "U2PHY set_mode: host=%d\n", host_mode);
 	rport->host_mode = host_mode;
+
+	/*
+	 * VBUS comes up before anyone says which way round the port is, so
+	 * charger detection may already be running against a bus that is about
+	 * to be used the other way. Whatever it has decided belongs to the old
+	 * role either way.
+	 */
+	rockchip_chg_detect_cancel(rphy, rport);
 
 	/* let the state machine act on the new role */
 	mod_delayed_work(system_wq, &rport->otg_sm_work, 0);
@@ -852,6 +863,12 @@ static void rockchip_usb2phy_otg_sm_work(struct work_struct *work)
 		if (!rockchip_usb2phy_host_mode(rphy, rport)) {
 			dev_dbg(&rport->phy->dev, "usb otg host disconnect\n");
 			rport->state = OTG_STATE_B_IDLE;
+			/*
+			 * Nothing was ever detected here, we were sourcing
+			 * VBUS. Do not let that reach the next connection.
+			 */
+			rphy->chg_state = USB_CHG_STATE_UNDEFINED;
+			rphy->chg_type = POWER_SUPPLY_TYPE_UNKNOWN;
 			rockchip_usb2phy_power_off(rport->phy);
 		}
 		break;
@@ -958,6 +975,29 @@ static void rockchip_chg_leave_mode(struct rockchip_usb2phy *rphy,
 	mask = GENMASK(chg_mode->bitend, chg_mode->bitstart);
 	regmap_write(base, chg_mode->offset,
 		     rphy->chg_mode_cfg | (mask << BIT_WRITEABLE_SHIFT));
+}
+
+/*
+ * Charger detection parks the transceiver and drives DP/DM, so it must not be
+ * left running once the port turns out to be a host: there is no charger to
+ * find, VBUS is ours, and the bus is about to be enumerated. Undo whichever
+ * stage it had reached and drop the result.
+ */
+static void rockchip_chg_detect_cancel(struct rockchip_usb2phy *rphy,
+				       struct rockchip_usb2phy_port *rport)
+{
+	cancel_delayed_work_sync(&rport->chg_work);
+
+	if (rphy->chg_state != USB_CHG_STATE_UNDEFINED &&
+	    rphy->chg_state != USB_CHG_STATE_DETECTED) {
+		rockchip_chg_enable_dcd(rphy, false);
+		rockchip_chg_enable_primary_det(rphy, false);
+		rockchip_chg_enable_secondary_det(rphy, false);
+		rockchip_chg_leave_mode(rphy, rport, false);
+	}
+
+	rphy->chg_state = USB_CHG_STATE_UNDEFINED;
+	rphy->chg_type = POWER_SUPPLY_TYPE_UNKNOWN;
 }
 
 #define CHG_DCD_POLL_TIME	(100 * HZ / 1000)

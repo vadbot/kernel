@@ -204,8 +204,20 @@ static void __dwc3_set_mode(struct work_struct *work)
 	 * the runtime PM path does it.
 	 */
 	if (!role_changed && dwc->current_dr_role == DWC3_GCTL_PRTCAP_DEVICE &&
-	    dwc->current_dr_connected) {
-		dwc3_gadget_suspend(dwc);
+	    dwc->current_dr_connected && dwc->gadget) {
+		/*
+		 * usb_udc_vbus_handler() only records the state and schedules
+		 * the pullup change for later, but the controller reset and
+		 * PHY power off below must not run while the gadget is still
+		 * live: the soft disconnect (endpoint end transfer commands,
+		 * DCTL/DEVTEN writes) would then hit a core that is held in
+		 * reset with its PHY clocks gone, be silently lost, and leave
+		 * the controller in a state the next plug-in cannot recover
+		 * from. Stop the gadget synchronously first; the scheduled
+		 * work then finds nothing left to do.
+		 */
+		usb_udc_vbus_handler(dwc->gadget, false);
+		usb_gadget_disconnect(dwc->gadget);
 		dwc3_event_buffers_cleanup(dwc);
 	}
 
@@ -354,7 +366,24 @@ static void __dwc3_set_mode(struct work_struct *work)
 		dwc3_event_buffers_setup(dwc);
 		phy_set_mode(dwc->usb2_generic_phy[0], PHY_MODE_USB_DEVICE);
 		phy_set_mode(dwc->usb3_generic_phy[0], PHY_MODE_USB_DEVICE);
-		dwc3_gadget_resume(dwc);
+	}
+
+	/*
+	 * Tell the UDC core whether there is a cable, so that it only pulls up
+	 * when there is one. Without this it pulls up as soon as a gadget
+	 * driver binds, which starts the endpoints on a USB3 PHY that is
+	 * powered off while disconnected, and ep0 fails to come up.
+	 *
+	 * Perform the connect synchronously as well, instead of leaving it to
+	 * the scheduled vbus work: the pullup then happens strictly after the
+	 * core and event buffer setup above, and a disconnect that follows a
+	 * quick unplug serializes against it on the UDC connect lock instead
+	 * of tearing the controller down under a half-finished connect.
+	 */
+	if (desired_dr_role == DWC3_GCTL_PRTCAP_DEVICE && dwc->gadget) {
+		usb_udc_vbus_handler(dwc->gadget, desired_dr_connected);
+		if (desired_dr_connected)
+			usb_gadget_connect(dwc->gadget);
 	}
 
 out:

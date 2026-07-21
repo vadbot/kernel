@@ -4934,6 +4934,16 @@ int dwc3_gadget_init(struct dwc3 *dwc)
 				dwc->revision);
 
 	dwc->gadget->max_speed		= dwc->maximum_speed;
+
+	/*
+	 * An OUT request that is not a multiple of the maximum packet size gets
+	 * an extra TRB pointing at a shared bounce buffer, so that a final full
+	 * packet from the host has somewhere to land. Anything the host sends
+	 * past the end of the request ends up in that buffer and is discarded -
+	 * see dwc3_gadget_ep_reclaim_completed_trb(). Tell the gadget framework
+	 * to round OUT buffers up instead, so the situation cannot arise.
+	 */
+	dwc->gadget->quirk_ep_out_aligned_size = true;
 	dwc->gadget->max_ssp_rate	= dwc->max_ssp_rate;
 
 	/*

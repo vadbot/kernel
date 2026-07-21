@@ -1839,6 +1839,24 @@ destroy_workqueue:
 	return ret;
 }
 
+static void fusb302_shutdown(struct i2c_client *client)
+{
+	struct fusb302_chip *chip = i2c_get_clientdata(client);
+
+	/*
+	 * Nothing else turns the port off on the way down, so a source
+	 * would keep VBUS and VCONN applied across a reboot. The next
+	 * kernel then comes up with the port already powered, which
+	 * confuses both charger detection and the Type-C state machine.
+	 */
+	disable_irq(chip->gpio_int_n_irq);
+	cancel_work_sync(&chip->irq_work);
+	cancel_delayed_work_sync(&chip->bc_lvl_handler);
+
+	tcpm_set_vconn(&chip->tcpc_dev, false);
+	tcpm_set_vbus(&chip->tcpc_dev, false, false);
+}
+
 static void fusb302_remove(struct i2c_client *client)
 {
 	struct fusb302_chip *chip = i2c_get_clientdata(client);
@@ -1908,6 +1926,7 @@ static struct i2c_driver fusb302_driver = {
 		   },
 	.probe = fusb302_probe,
 	.remove = fusb302_remove,
+	.shutdown = fusb302_shutdown,
 	.id_table = fusb302_i2c_device_id,
 };
 module_i2c_driver(fusb302_driver);

@@ -738,7 +738,20 @@ static int rockchip_usb2phy_set_mode(struct phy *phy, enum phy_mode mode,
 	 */
 	rockchip_chg_detect_cancel(rphy, rport);
 
-	/* let the state machine act on the new role */
+	if (host_mode) {
+		/*
+		 * The controller starts the host right after this returns, and
+		 * the device is already attached, so its connect has to be
+		 * visible by then. Leaving the power up to the state machine
+		 * lands it somewhere in the middle of the host controller
+		 * probe, and the connect is missed.
+		 */
+		rport->state = OTG_STATE_A_HOST;
+		rockchip_usb2phy_power_on(phy);
+		return 0;
+	}
+
+	/* let the state machine work out what a device mode port is facing */
 	mod_delayed_work(system_wq, &rport->otg_sm_work, 0);
 
 	return 0;

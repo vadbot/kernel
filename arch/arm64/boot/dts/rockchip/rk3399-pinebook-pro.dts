@@ -399,6 +399,17 @@
 	cpu-supply = <&vdd_cpu_l>;
 };
 
+&cdn_dp {
+	status = "okay";
+	phys = <&tcphy0_dp>;
+};
+
+&dp_out {
+	cdn_dp_out: endpoint {
+		remote-endpoint = <&tcphy0_dp_in>;
+	};
+};
+
 &edp {
 	force-hpd;
 	status = "okay";
@@ -679,6 +690,7 @@
 		pinctrl-names = "default";
 		pinctrl-0 = <&fusb0_int_pin>;
 		vbus-supply = <&vbus_typec>;
+		extcon = <&u2phy0>;
 
 		connector {
 			compatible = "usb-c-connector";
@@ -687,10 +699,18 @@
 			op-sink-microwatt = <1000000>;
 			power-role = "dual";
 			sink-pdos =
-				<PDO_FIXED(5000, 2500, PDO_FIXED_USB_COMM)>;
+				<PDO_FIXED(5000, 2500, PDO_FIXED_USB_COMM | PDO_FIXED_DUAL_ROLE | PDO_FIXED_DATA_SWAP)>;
 			source-pdos =
-				<PDO_FIXED(5000, 1400, PDO_FIXED_USB_COMM)>;
+				<PDO_FIXED(5000, 1400, PDO_FIXED_USB_COMM | PDO_FIXED_DUAL_ROLE | PDO_FIXED_DATA_SWAP)>;
 			try-power-role = "sink";
+			displayport = <&cdn_dp>;
+
+			altmodes {
+				displayport {
+					svid = /bits/ 16 <0xff01>;
+					vdo = <0x1c46>;
+				};
+			};
 
 			ports {
 				#address-cells = <1>;
@@ -701,7 +721,7 @@
 
 					usbc_hs: endpoint {
 						remote-endpoint =
-							<&u2phy0_typec_hs>;
+							<&dwc3_0_role_switch>;
 					};
 				};
 
@@ -710,16 +730,7 @@
 
 					usbc_ss: endpoint {
 						remote-endpoint =
-							<&tcphy0_typec_ss>;
-					};
-				};
-
-				port@2 {
-					reg = <2>;
-
-					usbc_dp: endpoint {
-						remote-endpoint =
-							<&tcphy0_typec_dp>;
+							<&tcphy0_typec>;
 					};
 				};
 			};
@@ -957,21 +968,21 @@
 };
 
 &tcphy0 {
+	mode-switch;
+	orientation-switch;
 	status = "okay";
-};
 
-&tcphy0_dp {
 	port {
-		tcphy0_typec_dp: endpoint {
-			remote-endpoint = <&usbc_dp>;
+		tcphy0_typec: endpoint {
+			remote-endpoint = <&usbc_ss>;
 		};
 	};
 };
 
-&tcphy0_usb3 {
+&tcphy0_dp {
 	port {
-		tcphy0_typec_ss: endpoint {
-			remote-endpoint = <&usbc_ss>;
+		tcphy0_dp_in: endpoint {
+			remote-endpoint = <&cdn_dp_out>;
 		};
 	};
 };
@@ -992,18 +1003,14 @@
 	status = "okay";
 
 	u2phy0_otg: otg-port {
+		/* Type-C port on the left side of the chasis. */
 		status = "okay";
 	};
 
 	u2phy0_host: host-port {
-		phy-supply = <&vcc5v0_otg>;
+		/* USB 2.0 host port for the keyboard (internally connected). */
+		phy-supply = <&vcc5v0_usb>;
 		status = "okay";
-	};
-
-	port {
-		u2phy0_typec_hs: endpoint {
-			remote-endpoint = <&usbc_hs>;
-		};
 	};
 };
 
@@ -1011,11 +1018,13 @@
 	status = "okay";
 
 	u2phy1_otg: otg-port {
+		/* USB 3.0 A port on the left side of the chasis. */
 		status = "okay";
 	};
 
 	u2phy1_host: host-port {
-		phy-supply = <&vcc5v0_otg>;
+		/* To the HUB with the camera and the right side USB 2.0 port. */
+		phy-supply = <&vcc5v0_usb>;
 		status = "okay";
 	};
 };
@@ -1066,8 +1075,15 @@
 };
 
 &usbdrd_dwc3_0 {
-	dr_mode = "host";
+	dr_mode = "otg";
+	usb-role-switch;
 	status = "okay";
+
+	port {
+		dwc3_0_role_switch: endpoint {
+			remote-endpoint = <&usbc_hs>;
+		};
+	};
 };
 
 &usbdrd3_1 {

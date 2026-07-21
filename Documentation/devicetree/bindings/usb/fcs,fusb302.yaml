@@ -22,6 +22,13 @@ properties:
   vbus-supply:
     description: VBUS power supply
 
+  extcon:
+    maxItems: 1
+    description:
+      Extcon device reporting the result of BC1.2 charger detection on the
+      USB2 data lines, used to pick an input current limit while the port is
+      a sink and the partner does not speak Power Delivery.
+
   connector:
     type: object
     $ref: /schemas/connector/usb-connector.yaml#

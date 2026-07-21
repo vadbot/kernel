@@ -404,6 +404,13 @@ struct rockchip_typec_phy {
 	 */
 	struct typec_mux_dev *mux;
 	u8 mux_mode;
+
+	/*
+	 * The DP PHY, kept so that the lane count the alternate mode settled
+	 * on can be published on it. The DP controller sits behind this PHY
+	 * and has no other way of learning how many lanes it was left.
+	 */
+	struct phy *dp_phy;
 };
 
 struct phy_reg {
@@ -929,6 +936,8 @@ static int tcphy_mux_set(struct typec_mux_dev *mux,
 {
 	struct rockchip_typec_phy *tcphy = typec_mux_get_drvdata(mux);
 	bool is_dp = state->alt && state->alt->svid == USB_TYPEC_DP_SID;
+	struct typec_displayport_data *data;
+	u8 lanes = 0;
 	u8 mode;
 
 	/*
@@ -949,12 +958,18 @@ static int tcphy_mux_set(struct typec_mux_dev *mux,
 			return 0;
 		/* four lanes of DP, no USB SuperSpeed */
 		mode = MODE_DFP_DP;
+		data = state->data;
+		if (data->status & DP_STATUS_HPD_STATE)
+			lanes = 4;
 		break;
 	case TYPEC_DP_STATE_D:
 		if (!is_dp)
 			return 0;
 		/* two lanes of DP alongside USB SuperSpeed */
 		mode = MODE_DFP_DP | MODE_DFP_USB;
+		data = state->data;
+		if (data->status & DP_STATUS_HPD_STATE)
+			lanes = 2;
 		break;
 	default:
 		dev_warn(tcphy->dev, "unhandled mux mode %lu\n", state->mode);
@@ -964,6 +979,13 @@ static int tcphy_mux_set(struct typec_mux_dev *mux,
 	mutex_lock(&tcphy->lock);
 	tcphy->mux_mode = mode;
 	mutex_unlock(&tcphy->lock);
+
+	/*
+	 * Publish the lane count on the DP PHY. Zero means the DP controller
+	 * has nothing to drive, either because the lanes carry USB or because
+	 * no sink has raised HPD yet.
+	 */
+	phy_set_bus_width(tcphy->dp_phy, lanes);
 
 	return 0;
 }
@@ -1317,8 +1339,9 @@ static int rockchip_typec_phy_probe(struct platform_device *pdev)
 
 	for_each_available_child_of_node(np, child_np) {
 		struct phy *phy;
+		bool is_dp = of_node_name_eq(child_np, "dp-port");
 
-		if (of_node_name_eq(child_np, "dp-port"))
+		if (is_dp)
 			phy = devm_phy_create(dev, child_np,
 					      &rockchip_dp_phy_ops);
 		else if (of_node_name_eq(child_np, "usb3-port"))
@@ -1336,6 +1359,9 @@ static int rockchip_typec_phy_probe(struct platform_device *pdev)
 		}
 
 		phy_set_drvdata(phy, tcphy);
+
+		if (is_dp)
+			tcphy->dp_phy = phy;
 	}
 
 	phy_provider = devm_of_phy_provider_register(dev, of_phy_simple_xlate);

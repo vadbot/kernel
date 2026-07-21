@@ -973,9 +973,17 @@ static ssize_t __ffs_epfile_read_data(struct ffs_epfile *epfile,
 	if (iov_iter_count(iter))
 		return -EFAULT;
 
-	/* See ffs_copy_to_iter for more context. */
-	pr_warn("functionfs read size %d > requested size %zd, splitting request into multiple reads.",
-		data_len, ret);
+	/*
+	 * See ffs_copy_to_iter for more context.
+	 *
+	 * On a controller that needs OUT buffers aligned to the maximum packet
+	 * size this is not an anomaly but the normal way a stream protocol
+	 * behaves: the read is rounded up, the host fills more of it than
+	 * userspace asked for, and the remainder is carried over. Rate limit
+	 * the message so it stays a hint rather than a burden on the console.
+	 */
+	pr_warn_ratelimited("functionfs read size %d > requested size %zd, splitting request into multiple reads.",
+			    data_len, ret);
 
 	data_len -= ret;
 	buf = kmalloc_flex(*buf, storage, data_len);

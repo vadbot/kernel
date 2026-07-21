@@ -71,7 +71,9 @@ properties:
 
       port:
         $ref: /schemas/graph.yaml#/properties/port
-        description: Connection to USB Type-C connector
+        description: Connection to the DisplayPort controller whose lanes
+          reach the connector through this PHY, or to the USB Type-C
+          connector itself where the controller is not described.
 
     required:
       - '#phy-cells'

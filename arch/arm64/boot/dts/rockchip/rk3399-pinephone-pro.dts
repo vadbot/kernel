@@ -567,12 +567,6 @@
 	phys = <&tcphy0_dp>;
 };
 
-&dp_out {
-	cdn_dp_out: endpoint {
-		remote-endpoint = <&tcphy0_dp_in>;
-	};
-};
-
 &dfi {
 	status = "okay";
 };
@@ -1560,14 +1554,6 @@
 	port {
 		tcphy0_typec: endpoint {
 			remote-endpoint = <&usbc_ss>;
-		};
-	};
-};
-
-&tcphy0_dp {
-	port {
-		tcphy0_dp_in: endpoint {
-			remote-endpoint = <&cdn_dp_out>;
 		};
 	};
 };

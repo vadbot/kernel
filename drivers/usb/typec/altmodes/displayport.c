@@ -205,6 +205,14 @@ static int dp_altmode_status_update(struct dp_altmode *dp)
 				dp->pending_irq_hpd = true;
 		}
 	} else {
+		/*
+		 * Update the mux before signalling the hotplug event: the DRM
+		 * driver handling the event may look at what the mux published
+		 * for the new status (e.g. how many lanes the alternate mode
+		 * left for DP), and with the event sent first it would race
+		 * with the mux update and read stale state.
+		 */
+		ret = dp_altmode_notify(dp);
 		drm_connector_oob_hotplug_event(dp->connector_fwnode,
 						hpd ? connector_status_connected :
 						      connector_status_disconnected);
@@ -221,8 +229,14 @@ static int dp_altmode_status_update(struct dp_altmode *dp)
 
 static int dp_altmode_configured(struct dp_altmode *dp)
 {
+	int ret;
+
 	sysfs_notify(&dp->alt->dev.kobj, "displayport", "configuration");
 	sysfs_notify(&dp->alt->dev.kobj, "displayport", "pin_assignment");
+
+	/* Update the mux before signalling the hotplug event, see above. */
+	ret = dp_altmode_notify(dp);
+
 	/*
 	 * If the DFP_D/UFP_D sends a change in HPD when first notifying the
 	 * DisplayPort driver that it is connected, then we wait until
@@ -240,7 +254,7 @@ static int dp_altmode_configured(struct dp_altmode *dp)
 		}
 	}
 
-	return dp_altmode_notify(dp);
+	return ret;
 }
 
 static int dp_altmode_configure_vdm(struct dp_altmode *dp, u32 conf)
@@ -884,6 +898,18 @@ void dp_altmode_remove(struct typec_altmode *alt)
 
 	cancel_work_sync(&dp->work);
 	typec_altmode_put_plug(dp->plug_prime);
+
+	/*
+	 * Same ordering as on status updates: tell the mux the lanes are gone
+	 * before signalling the disconnect. The hotplug event can block on DRM
+	 * locks held by a commit that is still driving the vanished sink, and
+	 * until the mux is updated the DRM driver keeps finding lanes to
+	 * drive and re-enables the output against a dead AUX channel instead
+	 * of tearing it down.
+	 */
+	dp->data.status = 0;
+	dp->data.conf = 0;
+	dp_altmode_notify(dp);
 
 	if (dp->connector_fwnode) {
 		drm_connector_oob_hotplug_event(dp->connector_fwnode,

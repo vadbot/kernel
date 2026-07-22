@@ -487,10 +487,14 @@ static int cdn_dp_enable(struct cdn_dp_device *dp)
 	int ret, i, lanes;
 	struct cdn_dp_port *port;
 
+	/*
+	 * The connection can go away at any point; a commit that was already
+	 * in flight when the cable was pulled routinely ends up here. That is
+	 * not an error, just an unplug.
+	 */
 	port = cdn_dp_connected_port(dp);
 	if (!port) {
-		DRM_DEV_ERROR(dp->dev,
-			      "Can't enable without connection\n");
+		DRM_DEV_DEBUG(dp->dev, "Can't enable without connection\n");
 		return -ENODEV;
 	}
 
@@ -616,8 +620,12 @@ static void cdn_dp_bridge_atomic_enable(struct drm_bridge *bridge, struct drm_at
 
 	ret = cdn_dp_enable(dp);
 	if (ret) {
-		DRM_DEV_ERROR(dp->dev, "Failed to enable bridge %d\n",
-			      ret);
+		if (ret == -ENODEV)
+			DRM_DEV_DEBUG(dp->dev,
+				      "Connection went away under the commit\n");
+		else
+			DRM_DEV_ERROR(dp->dev, "Failed to enable bridge %d\n",
+				      ret);
 		goto out;
 	}
 	if (!cdn_dp_check_link_status(dp)) {

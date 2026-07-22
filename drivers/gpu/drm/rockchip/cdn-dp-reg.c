@@ -467,8 +467,14 @@ int cdn_dp_get_edid_block(void *data, u8 *edid,
 			break;
 	}
 
+	/*
+	 * EDID reads race cable removal by design (the probe that follows the
+	 * unplug still sees the connector as present), so a failure here is a
+	 * routine part of disconnecting. Real EDID trouble shows up as a
+	 * connected display with no modes.
+	 */
 	if (ret)
-		DRM_DEV_ERROR(dp->dev, "get block[%d] edid failed: %d\n", block,
+		DRM_DEV_DEBUG(dp->dev, "get block[%d] edid failed: %d\n", block,
 			      ret);
 
 	return ret;

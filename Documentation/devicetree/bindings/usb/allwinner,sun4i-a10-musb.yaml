@@ -31,6 +31,9 @@ properties:
       - items:
           - const: allwinner,sun50i-h616-musb
           - const: allwinner,sun8i-h3-musb
+      - items:
+          - const: allwinner,sun5i-a13-musb
+          - const: allwinner,sun4i-a10-musb
 
   reg:
     minItems: 1
@@ -49,6 +52,13 @@ properties:
 
   interrupt-names:
     const: mc
+
+  dmas:
+    maxItems: 1
+    description: SoC DMA engine channel used for both directions
+
+  dma-names:
+    const: rxtx
 
   clocks:
     maxItems: 1
@@ -116,6 +126,19 @@ allOf:
           maxItems: 1
         reg-names:
           maxItems: 1
+
+  # Only SoCs whose controller has no DMA engine of its own (A13) use a
+  # channel of the SoC DMA engine.
+  - if:
+      not:
+        properties:
+          compatible:
+            contains:
+              const: allwinner,sun5i-a13-musb
+    then:
+      properties:
+        dmas: false
+        dma-names: false
 
 additionalProperties: false
 

@@ -1364,6 +1364,11 @@ static const struct sunxi_musb_cfg sun4i_a10_musb_cfg = {
 	.has_sram = true,
 };
 
+static const struct sunxi_musb_cfg sun5i_a13_musb_cfg = {
+	.hdrc_config = &sunxi_musb_hdrc_config_5eps,
+	.has_sram = true,
+};
+
 static const struct sunxi_musb_cfg sun6i_a31_musb_cfg = {
 	.hdrc_config = &sunxi_musb_hdrc_config_5eps,
 	.has_reset = true,
@@ -1406,6 +1411,8 @@ static const struct sunxi_musb_cfg suniv_f1c100s_musb_cfg = {
 static const struct of_device_id sunxi_musb_match[] = {
 	{ .compatible = "allwinner,sun4i-a10-musb",
 	  .data = &sun4i_a10_musb_cfg, },
+	{ .compatible = "allwinner,sun5i-a13-musb",
+	  .data = &sun5i_a13_musb_cfg, },
 	{ .compatible = "allwinner,sun6i-a31-musb",
 	  .data = &sun6i_a31_musb_cfg, },
 	{ .compatible = "allwinner,sun8i-a33-musb",

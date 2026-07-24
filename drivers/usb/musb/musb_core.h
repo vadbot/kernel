@@ -171,7 +171,7 @@ struct musb_platform_ops {
  */
 #ifndef CONFIG_MUSB_PIO_ONLY
 #if defined(CONFIG_USB_INVENTRA_DMA) || defined(CONFIG_USB_UX500_DMA) || \
-	defined(CONFIG_USB_SUNXI_IDMA)
+	defined(CONFIG_USB_SUNXI_IDMA) || defined(CONFIG_USB_SUNXI_DDMA)
 #define MUSB_DMA_SW_MODE_SELECT		BIT(5)
 #endif
 #if defined(CONFIG_USB_TI_CPPI41_DMA) || defined(CONFIG_USB_TUSB_OMAP_DMA)

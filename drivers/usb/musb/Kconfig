@@ -158,7 +158,8 @@ config USB_SUNXI_IDMA
 	  It is not Mentor's engine, but it is driven through the same
 	  software mode-select CSR paths.
 
-	  Only the A64 is supported; other sunxi SoCs fall back to PIO.
+	  The A83T, H3/H5 and A64 are supported; other sunxi SoCs fall
+	  back to PIO.
 
 config USB_TI_CPPI41_DMA
 	bool 'TI CPPI 4.1'

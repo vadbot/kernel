@@ -348,9 +348,10 @@ static void sunxi_musb_disable(struct musb *musb)
  * etc.) around channel_program(); we only drive the idma engine and
  * report completion via musb_dma_completion().
  *
- * Only the A64 has this engine; sunxi_musb_dma_controller_create()
- * refuses to build a controller unless the matched SoC declares it, so
- * every other sunxi SoC stays on PIO with a NULL dma_controller.
+ * The A83T, H3/H5 and A64 have this engine;
+ * sunxi_musb_dma_controller_create() refuses to build a controller
+ * unless the matched SoC declares it, so every other sunxi SoC stays on
+ * PIO with a NULL dma_controller.
  * ------------------------------------------------------------------ */
 
 /* Offsets into the "dma" register region, not the core's. */
@@ -1385,6 +1386,7 @@ static const struct sunxi_musb_cfg sun8i_h3_musb_cfg = {
 	.hdrc_config = &sunxi_musb_hdrc_config_4eps,
 	.has_reset = true,
 	.no_configdata = true,
+	.has_idma = true,
 };
 
 static const struct sunxi_musb_cfg sun50i_a64_musb_cfg = {

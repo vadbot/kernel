@@ -1374,6 +1374,13 @@ static const struct sunxi_musb_cfg sun8i_a33_musb_cfg = {
 	.no_configdata = true,
 };
 
+static const struct sunxi_musb_cfg sun8i_a83t_musb_cfg = {
+	.hdrc_config = &sunxi_musb_hdrc_config_5eps,
+	.has_reset = true,
+	.no_configdata = true,
+	.has_idma = true,
+};
+
 static const struct sunxi_musb_cfg sun8i_h3_musb_cfg = {
 	.hdrc_config = &sunxi_musb_hdrc_config_4eps,
 	.has_reset = true,
@@ -1401,6 +1408,8 @@ static const struct of_device_id sunxi_musb_match[] = {
 	  .data = &sun6i_a31_musb_cfg, },
 	{ .compatible = "allwinner,sun8i-a33-musb",
 	  .data = &sun8i_a33_musb_cfg, },
+	{ .compatible = "allwinner,sun8i-a83t-musb",
+	  .data = &sun8i_a83t_musb_cfg, },
 	{ .compatible = "allwinner,sun8i-h3-musb",
 	  .data = &sun8i_h3_musb_cfg, },
 	{ .compatible = "allwinner,sun50i-a64-musb",

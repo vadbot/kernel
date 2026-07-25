@@ -2538,11 +2538,10 @@ static int rk818_battery_probe(struct platform_device *pdev)
 	if (ret)
 		dev_warn(di->dev, "failed to enable analog control loop (%d)\n", ret);
 
-	/* enable charger and set some reasonable limits on each boot */
-	ret = regmap_write(di->regmap, RK818_CHRG_CTRL_REG1,
-			   RK818_CHRG_CTRL_REG1_CHRG_EN
-			   | (1) /* 1.2A */
-			   | (5 << 4) /* 4.3V */);
+	/* enable charger (limits are set up by rk818_configure_charger) */
+	ret = regmap_update_bits(di->regmap, RK818_CHRG_CTRL_REG1,
+				 RK818_CHRG_CTRL_REG1_CHRG_EN,
+				 RK818_CHRG_CTRL_REG1_CHRG_EN);
 	if (ret)
 		dev_warn(di->dev, "failed to enable charger (%d)\n", ret);
 

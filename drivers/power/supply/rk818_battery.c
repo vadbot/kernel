@@ -1764,17 +1764,40 @@ static const struct power_supply_desc rk818_usb_desc = {
  * Charger / battery supply
  * ========================================================================= */
 
+/*
+ * CHRG_CUR_SEL and CHRG_TERM_SEL step values assume the reference 20 mOhm
+ * sense resistor design.  The charger regulates the voltage drop across
+ * SNSP/SNSN, so on boards with a different sense resistor the actual
+ * current is scaled by 20 mOhm / R_sense (2x on the 10 mOhm Pinephone Pro
+ * design).
+ */
+static int rk818_charger_current_to_nominal(struct rk818_battery *di, int val)
+{
+	return val * (int)di->sense_resist_mohm / 20;
+}
+
+static int rk818_charger_nominal_to_current(struct rk818_battery *di, int val)
+{
+	return val * 20 / (int)di->sense_resist_mohm;
+}
+
 static int rk818_charger_set_current_max(struct rk818_battery *di, int val)
 {
 	unsigned reg;
 	int ret;
 
-	if (val < 1000000)
+	val = rk818_charger_current_to_nominal(di, val);
+
+	if (val < 1000000) {
+		dev_warn(di->dev,
+			 "Requested charge current is below the hardware minimum of %d uA\n",
+			 rk818_charger_nominal_to_current(di, 1000000));
 		reg = 0;
-	else if (val < 3000000)
+	} else if (val < 3000000) {
 		reg = (val - 1000000) / 200000;
-	else
+	} else {
 		reg = 10;
+	}
 
 	ret = regmap_update_bits(di->regmap, RK818_CHRG_CTRL_REG1,
 				 RK818_CHRG_CTRL_REG1_CHRG_CUR_SEL_MASK,
@@ -1801,7 +1824,7 @@ static int rk818_charger_get_current_max(struct rk818_battery *di, int *val)
 	reg &= RK818_CHRG_CTRL_REG1_CHRG_CUR_SEL_MASK;
 	reg >>= RK818_CHRG_CTRL_REG1_CHRG_CUR_SEL_OFFSET;
 
-	*val = 1000000 + reg * 200000;
+	*val = rk818_charger_nominal_to_current(di, 1000000 + reg * 200000);
 
 	return 0;
 }

@@ -1879,9 +1879,9 @@ static const struct of_device_id mpwr_of_match_serdev[] = {
 };
 MODULE_DEVICE_TABLE(of, mpwr_of_match_serdev);
 
-static void mpwr_serdev_shutdown(struct device *dev)
+static void mpwr_serdev_shutdown(struct serdev_device *serdev)
 {
-	struct mpwr_dev *mpwr = dev_get_drvdata(dev);
+	struct mpwr_dev *mpwr = dev_get_drvdata(&serdev->dev);
 
 	mpwr_shutdown_generic(mpwr);
 }
@@ -1889,11 +1889,11 @@ static void mpwr_serdev_shutdown(struct device *dev)
 static struct serdev_device_driver mpwr_serdev_driver = {
         .probe  = mpwr_serdev_probe,
         .remove = mpwr_serdev_remove,
+        .shutdown = mpwr_serdev_shutdown,
         .driver = {
                 .name = DRIVER_NAME,
                 .of_match_table = mpwr_of_match_serdev,
 		.pm = &mpwr_pm_ops,
-		.shutdown = mpwr_serdev_shutdown,
         },
 };
 

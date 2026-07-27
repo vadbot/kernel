@@ -337,6 +337,7 @@
 		pinctrl-0 = <&spk_en>;
 		enable-gpios = <&gpio0 RK_PB3 GPIO_ACTIVE_HIGH>;
 		sound-name-prefix = "Speaker Amp";
+		VCC-supply = <&vcc5v0_sys>;
 	};
 
 	vcc_sys: regulator-vcc-sys {

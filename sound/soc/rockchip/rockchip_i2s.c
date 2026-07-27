@@ -632,6 +632,7 @@ static const struct reg_default rockchip_i2s_reg_defaults[] = {
 	{0x08, 0x00071f1f},
 	{0x10, 0x001f0000},
 	{0x14, 0x01f00000},
+	{0x1c, 0x00000000},
 };
 
 static const struct regmap_config rockchip_i2s_regmap_config = {

@@ -1502,9 +1502,10 @@ reset:
 			snprintf(ts->cfg_name, sizeof(ts->cfg_name),
 				 "goodix_%s_cfg.bin", ts->id);
 
-		error = request_firmware_nowait(THIS_MODULE, true, ts->cfg_name,
-						&client->dev, GFP_KERNEL, ts,
-						goodix_config_cb);
+		error = firmware_request_nowait_nowarn(THIS_MODULE,
+						       ts->cfg_name,
+						       &client->dev, GFP_KERNEL,
+						       ts, goodix_config_cb);
 		if (error) {
 			dev_err(&client->dev,
 				"Failed to invoke firmware loader: %d\n",

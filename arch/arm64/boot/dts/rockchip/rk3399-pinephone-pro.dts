@@ -978,6 +978,8 @@
 		reg = <0x36>;
 		clocks = <&cru SCLK_CIF_OUT>; /* MIPI_MCLK1, derived from CIF_CLK0 */
 		clock-names = "xvclk";
+		avdd-supply = <&avdd2v8_dvp>;
+		dvdd-supply = <&vcc1v2_dvp>; /* DVDD_DVP is the same as VCC1V2_DVP */
 		dovdd-supply = <&vcc1v8_dvp>;
 		orientation = <0>; /* V4L2_CAMERA_ORIENTATION_FRONT */
 		pinctrl-names = "default";

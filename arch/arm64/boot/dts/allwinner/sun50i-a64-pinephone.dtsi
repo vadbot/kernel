@@ -455,6 +455,7 @@
 		compatible = "simple-audio-amplifier";
 		enable-gpios = <&pio 2 7 GPIO_ACTIVE_HIGH>; /* PC7 */
 		sound-name-prefix = "Speaker Amp";
+		VCC-supply = <&reg_ps>;
 	};
 
 	vibrator {

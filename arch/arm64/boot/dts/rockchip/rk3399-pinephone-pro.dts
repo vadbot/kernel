@@ -610,6 +610,11 @@
 	status = "okay";
 };
 
+/* vdd_gpu is limited to 975 mV, the 800 MHz OPP needs 1.1 V. */
+&gpu_opp_table {
+	/delete-node/ opp05;
+};
+
 &i2c0 {
 	clock-frequency = <400000>;
 	i2c-scl-rising-time-ns = <168>;

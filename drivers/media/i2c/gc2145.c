@@ -130,7 +130,12 @@
 #define GC2145_P0_ISP_MODULE_GATING	0x88
 #define GC2145_P0_ISP_BYPASS_MODE	0x89
 #define GC2145_P0_DEBUG_MODE2		0x8c
+#define GC2145_DEBUG_MODE2_TEST_IMAGE		BIT(2)
+#define GC2145_DEBUG_MODE2_TEST_IMAGE_UXGA	BIT(3)
+#define GC2145_DEBUG_MODE2_SKIN_MAP		BIT(4)
 #define GC2145_P0_DEBUG_MODE3		0x8d
+#define GC2145_DEBUG_MODE3_UPDATE_GAIN		BIT(0)
+#define GC2145_DEBUG_MODE3_FIX_VALUE_MODE	BIT(3)
 
 #define GC2145_P0_CROP_ENABLE		0x90
 #define GC2145_P0_CROP_Y1_HI		0x91
@@ -1226,27 +1231,30 @@ static int gc2145_s_ctrl(struct v4l2_ctrl *ctrl)
 					   val == 6); /* solid color */
 
 		test1 = 0;
-		test2 = 0x01;
+		test2 = GC2145_DEBUG_MODE3_UPDATE_GAIN;
 
 		if (val == GC2145_TEST_PATTERN_VGA_COLOR_BARS)
-			test1 = 0x04;
+			test1 = GC2145_DEBUG_MODE2_TEST_IMAGE;
 		else if (val == GC2145_TEST_PATTERN_UXGA_COLOR_BARS)
-			test1 = 0x44;
+			test1 = GC2145_DEBUG_MODE2_TEST_IMAGE |
+				GC2145_DEBUG_MODE2_TEST_IMAGE_UXGA;
 		else if (val == GC2145_TEST_PATTERN_SKIN_MAP)
-			test1 = 0x10;
+			test1 = GC2145_DEBUG_MODE2_SKIN_MAP;
 		else if (val >= GC2145_TEST_PATTERN_SOLID_COLOR) {
-			test1 = 0x04;
-			test2 = ((val - GC2145_TEST_PATTERN_SOLID_COLOR) << 4) | 0x8;
+			test1 = GC2145_DEBUG_MODE2_TEST_IMAGE;
+			test2 = ((val - GC2145_TEST_PATTERN_SOLID_COLOR) << 4) |
+				GC2145_DEBUG_MODE3_FIX_VALUE_MODE |
+				GC2145_DEBUG_MODE3_UPDATE_GAIN;
 		} else if (val != GC2145_TEST_PATTERN_DISABLED) {
 			dev_err(&sensor->i2c_client->dev, "test pattern out of range\n");
 			return -EINVAL;
 		}
 
-		ret = gc2145_write(sensor, 0x8c, test1);
+		ret = gc2145_write(sensor, GC2145_P0_DEBUG_MODE2, test1);
 		if (ret)
 			return ret;
 
-		return gc2145_write(sensor, 0x8d, test2);
+		return gc2145_write(sensor, GC2145_P0_DEBUG_MODE3, test2);
 
 	case V4L2_CID_PIXEL_RATE:
 	case V4L2_CID_HBLANK:

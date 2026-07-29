@@ -597,8 +597,10 @@ static int gc2145_load_firmware(struct gc2145_dev *sensor, const char *name)
 		return 1;
 	}
 
-	if (fw->size == 0)
+	if (fw->size == 0) {
+		release_firmware(fw);
 		return 1;
+	}
 
 	ret = gc2145_set_registers(sensor, fw->data, fw->size);
 
@@ -2106,7 +2108,7 @@ static int gc2145_set_power(struct gc2145_dev *sensor, bool on)
 
 		ret = clk_set_rate(sensor->xclk, 24000000);
 		if (ret)
-			goto xclk_off;
+			goto power_off;
 
 		ret = clk_prepare_enable(sensor->xclk);
 		if (ret)
@@ -2313,7 +2315,7 @@ static int gc2145_probe(struct i2c_client *client)
 
 	if (!sensor->enable_gpio || !sensor->reset_gpio) {
 		dev_err(dev, "enable and reset pins must be configured\n");
-		return ret;
+		return -EINVAL;
 	}
 
 	v4l2_i2c_subdev_init(&sensor->sd, client, &gc2145_subdev_ops);

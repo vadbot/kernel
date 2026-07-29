@@ -1855,7 +1855,12 @@ static int gc2145_setup_mode(struct gc2145_dev *sensor)
 			 (pclk2 / (params.enable_scaler + 1)) > 40000000 ?
 				0xff : 0x55);
 
-	return gc2145_tx_commit(sensor);
+	ret = gc2145_tx_commit(sensor);
+	if (ret)
+		return ret;
+
+	sensor->pending_mode_change = false;
+	return 0;
 }
 
 static int gc2145_set_stream(struct gc2145_dev *sensor, int enable)
@@ -1941,6 +1946,7 @@ static int gc2145_set_frame_interval(struct v4l2_subdev *sd,
 	sensor->frame_interval.numerator = 1;
 	sensor->frame_interval.denominator = fps;
 	fi->interval = sensor->frame_interval;
+	sensor->pending_mode_change = true;
 
 	params = gc2145_get_sensor_params(fps, sensor->fmt.width, sensor->fmt.height, &pixel_rate);
 	__v4l2_ctrl_s_ctrl_int64(sensor->ctrls.pixel_rate,

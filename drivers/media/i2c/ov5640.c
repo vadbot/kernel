@@ -75,6 +75,13 @@
 #define OV5640_REG_AEC_PK_EXPOSURE_LO	0x3502
 #define OV5640_REG_AEC_PK_MANUAL	0x3503
 #define OV5640_REG_AEC_PK_REAL_GAIN	0x350a
+/*
+ * "Real gain" is in 1/16 steps, 0x10 is unity. The sensor supports up to
+ * 64x, but only the first 16x are analogue - above that it engages its
+ * 2x/4x digital gain, so cap the analogue gain control there.
+ */
+#define OV5640_GAIN_UNITY		0x10
+#define OV5640_GAIN_MAX_ANALOGUE	0x100
 #define OV5640_REG_AEC_PK_VTS		0x350c
 #define OV5640_REG_TIMING_HS		0x3800
 #define OV5640_REG_TIMING_VS		0x3802
@@ -3827,7 +3834,9 @@ static int ov5640_init_controls(struct ov5640_dev *sensor)
 	ctrls->auto_gain = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_AUTOGAIN,
 					     0, 1, 1, 1);
 	ctrls->gain = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_ANALOGUE_GAIN,
-					0, 1023, 1, 0);
+					OV5640_GAIN_UNITY,
+					OV5640_GAIN_MAX_ANALOGUE, 1,
+					OV5640_GAIN_UNITY);
 
 	/* Autofocus */
 	ctrls->focus_auto = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_FOCUS_AUTO,

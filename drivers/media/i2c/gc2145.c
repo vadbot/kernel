@@ -267,6 +267,8 @@
 #define GC2145_P2_EDGE_EFFECT		0x297
 
 /* AEC, page 1 */
+#define GC2145_P1_AEC_MODE2		0x10b
+#define GC2145_AEC_MODE2_EVERY_N_FRAMES		GENMASK(6, 4)
 #define GC2145_P1_AEC_MODE3		0x10c
 #define GC2145_AEC_MODE3_CENTRE_WEIGHT		GENMASK(6, 4)
 #define GC2145_P1_AEC_ANTI_FLICKER_HI	0x125
@@ -2229,10 +2231,17 @@ static int gc2145_setup_aec(struct gc2145_dev *sensor,
 	gc2145_tx_write8(sensor, 0x107, cy1 / GC2145_AEC_WIN_RATIO);
 	gc2145_tx_write8(sensor, 0x108, cy2 / GC2145_AEC_WIN_RATIO);
 
-	// increase maximum exposure level to 4
-	//gc2145_tx_write8(sensor, 0x13c, 0x60);
-	// setup AEC mode: measure point, adjust_max_gain, skip_mode = 2
-	//gc2145_tx_write8(sensor, 0x10a, 0xc2);
+	/*
+	 * Act on every frame rather than every second one, which is what
+	 * the register comes up as. Both vendor drivers do this, and it is
+	 * the whole of the difference between them and the reset state as
+	 * far as the loop rate goes - the margins and step sizes at
+	 * P1:0x18/0x19 and the 1.17x deadband at P1:0x1a are left alone by
+	 * everyone, so they are left alone here too.
+	 */
+	gc2145_tx_update_bits(sensor, GC2145_P1_AEC_MODE2,
+			      GC2145_AEC_MODE2_EVERY_N_FRAMES,
+			      FIELD_PREP(GC2145_AEC_MODE2_EVERY_N_FRAMES, 1));
 
 	// AEC_ASDE_select_luma_value AEC_low_light_exp_THD_max:
 	//gc2145_tx_write8(sensor, 0x121, 0x15);

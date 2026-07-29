@@ -1763,11 +1763,19 @@ static const struct gc2145_reg gc2145_awb_regs[] = {
 	{0xfe, 0x00},
 };
 
+/*
+ * The measure window the AWB averages over. The datasheet gives no units
+ * for these four registers, but the reset defaults and every vendor mode
+ * table only make sense with 16 output pixels per horizontal step and 8
+ * output lines per vertical one. The GC2035 application note claims 4 for
+ * all of them, which would place the window over a quarter of the frame.
+ */
+#define GC2145_AWB_WIN_X_RATIO		16
+#define GC2145_AWB_WIN_Y_RATIO		8
+
 static int gc2145_setup_awb(struct gc2145_dev *sensor,
 			     u16 x1, u16 y1, u16 x2, u16 y2)
 {
-	int ratio = 8; //XXX: manual for gc2035 FAE says 4
-
 	// disable awb
 	gc2145_update_bits(sensor, 0x82, BIT(1), 0);
 
@@ -1775,10 +1783,10 @@ static int gc2145_setup_awb(struct gc2145_dev *sensor,
 	gc2145_set_registers(sensor, (void*)gc2145_awb_regs, sizeof(gc2145_awb_regs));
 
 	// awb window (big window, page 0)
-	gc2145_write(sensor, 0x0ec, x1 / ratio);
-	gc2145_write(sensor, 0x0ed, y1 / ratio);
-	gc2145_write(sensor, 0x0ee, x2 / ratio);
-	gc2145_write(sensor, 0x0ef, y2 / ratio);
+	gc2145_write(sensor, 0x0ec, x1 / GC2145_AWB_WIN_X_RATIO);
+	gc2145_write(sensor, 0x0ed, y1 / GC2145_AWB_WIN_Y_RATIO);
+	gc2145_write(sensor, 0x0ee, x2 / GC2145_AWB_WIN_X_RATIO);
+	gc2145_write(sensor, 0x0ef, y2 / GC2145_AWB_WIN_Y_RATIO);
 
 	// eanble awb
 	gc2145_update_bits(sensor, 0x82, BIT(1), BIT(1));
@@ -1786,30 +1794,33 @@ static int gc2145_setup_awb(struct gc2145_dev *sensor,
 	return 0;
 }
 
+/*
+ * Unlike the AWB window above, both axes of the AEC window step in 8
+ * output pixels. GC2035 uses 16 for the horizontal one, so its values
+ * cannot be carried over.
+ */
+#define GC2145_AEC_WIN_RATIO		8
+
 static int gc2145_setup_aec(struct gc2145_dev *sensor,
 			     u16 x1, u16 y1, u16 x2, u16 y2,
 			     u16 cx1, u16 cy1, u16 cx2, u16 cy2)
 {
-        u16 x_ratio = 8;
-
-	//XXX: gc2035 has x ratio 16
-	//XXX: gc2035 doesn't have low light mode
 	gc2145_tx_start(sensor);
 
 	// disable AEC
 	gc2145_tx_write8(sensor, 0xb6, 0);
 
 	// setup measure window
-	gc2145_tx_write8(sensor, 0x101, x1 / x_ratio);
-	gc2145_tx_write8(sensor, 0x102, x2 / x_ratio);
-	gc2145_tx_write8(sensor, 0x103, y1 / 8);
-	gc2145_tx_write8(sensor, 0x104, y2 / 8);
+	gc2145_tx_write8(sensor, 0x101, x1 / GC2145_AEC_WIN_RATIO);
+	gc2145_tx_write8(sensor, 0x102, x2 / GC2145_AEC_WIN_RATIO);
+	gc2145_tx_write8(sensor, 0x103, y1 / GC2145_AEC_WIN_RATIO);
+	gc2145_tx_write8(sensor, 0x104, y2 / GC2145_AEC_WIN_RATIO);
 
 	// setup center
-	gc2145_tx_write8(sensor, 0x105, cx1 / x_ratio);
-	gc2145_tx_write8(sensor, 0x106, cx2 / x_ratio);
-	gc2145_tx_write8(sensor, 0x107, cy1 / 8);
-	gc2145_tx_write8(sensor, 0x108, cy2 / 8);
+	gc2145_tx_write8(sensor, 0x105, cx1 / GC2145_AEC_WIN_RATIO);
+	gc2145_tx_write8(sensor, 0x106, cx2 / GC2145_AEC_WIN_RATIO);
+	gc2145_tx_write8(sensor, 0x107, cy1 / GC2145_AEC_WIN_RATIO);
+	gc2145_tx_write8(sensor, 0x108, cy2 / GC2145_AEC_WIN_RATIO);
 
 	// increase maximum exposure level to 4
 	//gc2145_tx_write8(sensor, 0x13c, 0x60);

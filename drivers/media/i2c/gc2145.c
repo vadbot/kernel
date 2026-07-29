@@ -155,6 +155,13 @@
 #define GC2145_P0_END_TIME		0x14
 
 #define GC2145_P0_ISP_BLK_ENABLE1	0x80
+#define GC2145_ISP_BLK_ENABLE1_LSC		BIT(0)
+#define GC2145_ISP_BLK_ENABLE1_DD		BIT(1)
+#define GC2145_ISP_BLK_ENABLE1_DN		BIT(2)
+#define GC2145_ISP_BLK_ENABLE1_INTERPOLATION	BIT(3)
+#define GC2145_ISP_BLK_ENABLE1_EE		BIT(4)
+#define GC2145_ISP_BLK_ENABLE1_CC		BIT(5)
+#define GC2145_ISP_BLK_ENABLE1_GAMMA		BIT(6)
 #define GC2145_P0_ISP_BLK_ENABLE2	0x81
 #define GC2145_P0_ISP_BLK_ENABLE3	0x82
 #define GC2145_ISP_BLK_ENABLE3_AWB		BIT(1)
@@ -2210,10 +2217,13 @@ static int gc2145_setup_mode(struct gc2145_dev *sensor,
 	gc2145_tx_write8(sensor, GC2145_P0_ISP_OUT_FORMAT, pix_fmt->fmt_setup);
 
 	// set gamma curve
-	gc2145_tx_update_bits(sensor, 0x80, BIT(6), BIT(6));
+	gc2145_tx_update_bits(sensor, GC2145_P0_ISP_BLK_ENABLE1,
+			      GC2145_ISP_BLK_ENABLE1_GAMMA,
+			      GC2145_ISP_BLK_ENABLE1_GAMMA);
 
 	// disable denoising
-	gc2145_tx_update_bits(sensor, 0x80, BIT(2), 0);
+	gc2145_tx_update_bits(sensor, GC2145_P0_ISP_BLK_ENABLE1,
+			      GC2145_ISP_BLK_ENABLE1_DN, 0);
 
 	/* drive strength, for the byte clock leaving the parallel port */
 	gc2145_tx_write8(sensor, 0x24, pclk2 > 40000000 ? 0xff : 0x55);
@@ -2665,8 +2675,17 @@ static int gc2145_configure(struct gc2145_dev *sensor)
 	gc2145_tx_write8(sensor, 0x19, 0x0c); // set AD pipe number
 	gc2145_tx_write8(sensor, 0x20, 0x01); // AD clk mode
 
-	// enable defect correction, etc.
-	gc2145_tx_write8(sensor, 0x80, 0x0b);
+	/*
+	 * Edge enhancement is what the sharpness control drives and what
+	 * the emboss and sketch effects are made of: both of those are
+	 * nothing but the edge map bits, so with the block off they look
+	 * like a plain greyscale and like nothing at all.
+	 */
+	gc2145_tx_write8(sensor, GC2145_P0_ISP_BLK_ENABLE1,
+			 GC2145_ISP_BLK_ENABLE1_LSC |
+			 GC2145_ISP_BLK_ENABLE1_DD |
+			 GC2145_ISP_BLK_ENABLE1_INTERPOLATION |
+			 GC2145_ISP_BLK_ENABLE1_EE);
 
 	gc2145_tx_write8(sensor, GC2145_P0_SYNC_MODE, sync_mode);
 

@@ -3478,20 +3478,27 @@ static int ov5640_set_ctrl_exposure(struct ov5640_dev *sensor,
 	}
 
 	if (!auto_exp && ctrls->exposure->is_new) {
-		u16 max_exp;
+		u16 extra_exp;
+		u32 max_exp;
 
+		/*
+		 * The exposure has to stay below the frame length, extra
+		 * lines included. Clamp to that instead of dropping the
+		 * write, so that the control does not silently stop having
+		 * an effect at the top of its range.
+		 */
 		ret = ov5640_read_reg16(sensor, OV5640_REG_AEC_PK_VTS,
-					&max_exp);
+					&extra_exp);
 		if (ret)
 			return ret;
 		ret = ov5640_get_vts(sensor);
 		if (ret < 0)
 			return ret;
-		max_exp += ret;
-		ret = 0;
 
-		if (ctrls->exposure->val < max_exp)
-			ret = ov5640_set_exposure(sensor, ctrls->exposure->val);
+		max_exp = extra_exp + ret;
+		ret = ov5640_set_exposure(sensor,
+					  min_t(u32, ctrls->exposure->val,
+						max_exp - 1));
 	}
 
 	return ret;

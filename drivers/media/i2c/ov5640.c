@@ -126,6 +126,10 @@
 #define OV5640_REG_SDE_CTRL3		0x5583
 #define OV5640_REG_SDE_CTRL4		0x5584
 #define OV5640_REG_SDE_CTRL5		0x5585
+#define OV5640_REG_SDE_CTRL6		0x5586
+#define OV5640_SDE_CTRL0_CONTRAST_EN	BIT(2)
+/* Y gain for contrast, 0x20 is unity */
+#define OV5640_CONTRAST_UNITY		0x20
 #define OV5640_REG_AVG_READOUT		0x56a1
 
 /* autofocus registers */
@@ -3398,18 +3402,19 @@ static int ov5640_set_ctrl_contrast(struct ov5640_dev *sensor, int value)
 {
 	int ret;
 
-	if (value) {
-		ret = ov5640_mod_reg(sensor, OV5640_REG_SDE_CTRL0,
-				     BIT(2), BIT(2));
-		if (ret)
-			return ret;
-		ret = ov5640_write_reg(sensor, OV5640_REG_SDE_CTRL5,
-				       value & 0xff);
-	} else {
-		ret = ov5640_mod_reg(sensor, OV5640_REG_SDE_CTRL0, BIT(2), 0);
-	}
+	/*
+	 * The contrast is the Y gain in SDE CTRL6, with 0x20 as unity.
+	 * The Y offset in SDE CTRL5 is only taken into account when manual
+	 * offset is enabled through a register the datasheet does not
+	 * document, so leave it alone and let the sensor derive it.
+	 */
+	ret = ov5640_mod_reg(sensor, OV5640_REG_SDE_CTRL0,
+			     OV5640_SDE_CTRL0_CONTRAST_EN,
+			     OV5640_SDE_CTRL0_CONTRAST_EN);
+	if (ret)
+		return ret;
 
-	return ret;
+	return ov5640_write_reg(sensor, OV5640_REG_SDE_CTRL6, value);
 }
 
 static int ov5640_set_ctrl_saturation(struct ov5640_dev *sensor, int value)
@@ -3875,7 +3880,7 @@ static int ov5640_init_controls(struct ov5640_dev *sensor)
 	ctrls->hue = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_HUE,
 				       0, 359, 1, 0);
 	ctrls->contrast = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_CONTRAST,
-					    0, 255, 1, 0);
+					    0, 255, 1, OV5640_CONTRAST_UNITY);
 	ctrls->test_pattern =
 		v4l2_ctrl_new_std_menu_items(hdl, ops, V4L2_CID_TEST_PATTERN,
 					     ARRAY_SIZE(test_pattern_menu) - 1,

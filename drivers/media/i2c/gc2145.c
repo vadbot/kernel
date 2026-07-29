@@ -884,8 +884,12 @@ struct gc2145_sensor_params {
 	unsigned long et;
 	unsigned long win_width;
 	unsigned long win_height;
+	/* size read out of the pixel array, twice the output when scaling */
 	unsigned long width;
 	unsigned long height;
+	/* size the sensor emits, what the blanking is relative to */
+	unsigned long out_width;
+	unsigned long out_height;
 };
 
 static void gc2145_sensor_params_init(struct gc2145_sensor_params* p, int width, int height)
@@ -914,6 +918,37 @@ gc2145_sensor_params_get_frame_period(struct gc2145_sensor_params* p)
 	unsigned long rt = gc2145_sensor_params_get_row_period(p);
 
 	return rt * (p->vb + p->win_height) / (p->row_skip + 1);
+}
+
+/*
+ * The frame period is counted in PCLK periods, which is what the pixel
+ * rate has to be expressed in for
+ *
+ *   pixel_rate = (width + hblank) * (height + vblank) * framerate
+ *
+ * to hold. When the scaler is enabled the sensor is read out at twice
+ * the output resolution and 2PCLK is doubled to match, so the rate the
+ * pixels leave the sensor at stays the same and a row carries half as
+ * many output pixels as it does PCLK periods.
+ */
+static unsigned long
+gc2145_sensor_params_get_pixel_rate(struct gc2145_sensor_params *p,
+				    unsigned long pclk2)
+{
+	return pclk2 / 2 / (p->enable_scaler + 1);
+}
+
+static unsigned long
+gc2145_sensor_params_get_hblank(struct gc2145_sensor_params *p)
+{
+	return gc2145_sensor_params_get_row_period(p) / (p->enable_scaler + 1)
+		- p->out_width;
+}
+
+static unsigned long
+gc2145_sensor_params_get_vblank(struct gc2145_sensor_params *p)
+{
+	return (p->vb + p->win_height) / (p->row_skip + 1) - p->out_height;
 }
 
 static void
@@ -1057,6 +1092,9 @@ apply:
 	// adjust vb to fit the target framerate
 	gc2145_sensor_params_fit_vb_to_frame_period(&params,
 						    *pclk2 / 2 / framerate);
+
+	params.out_width = width;
+	params.out_height = height;
 
 	return params;
 }
@@ -1303,16 +1341,17 @@ static int gc2145_init_controls(struct gc2145_dev *sensor)
 					  sensor->fmt.height,
 					  &pixel_rate);
 	ctrls->pixel_rate = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_PIXEL_RATE,
-					      0, INT_MAX, 1,
-					      pixel_rate);
+			0, INT_MAX, 1,
+			gc2145_sensor_params_get_pixel_rate(&params,
+							    pixel_rate));
 
 	ctrls->hblank = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_HBLANK,
-					  0, INT_MAX, 1,
-					  params.win_height);
+			0, INT_MAX, 1,
+			gc2145_sensor_params_get_hblank(&params));
 
 	ctrls->vblank = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_VBLANK,
-					  0, INT_MAX, 1,
-					  params.win_width);
+			0, INT_MAX, 1,
+			gc2145_sensor_params_get_vblank(&params));
 
 	/* Exposure controls */
 	ctrls->auto_exposure = v4l2_ctrl_new_std_menu(hdl, ops,
@@ -1891,7 +1930,12 @@ static int gc2145_set_frame_interval(struct v4l2_subdev *sd,
 
 	params = gc2145_get_sensor_params(fps, sensor->fmt.width, sensor->fmt.height, &pixel_rate);
 	__v4l2_ctrl_s_ctrl_int64(sensor->ctrls.pixel_rate,
-				 pixel_rate);
+			gc2145_sensor_params_get_pixel_rate(&params,
+							    pixel_rate));
+	__v4l2_ctrl_s_ctrl(sensor->ctrls.hblank,
+			   gc2145_sensor_params_get_hblank(&params));
+	__v4l2_ctrl_s_ctrl(sensor->ctrls.vblank,
+			   gc2145_sensor_params_get_vblank(&params));
 
 #if 0
 	if (sensor->streaming) {
@@ -2023,11 +2067,12 @@ static int gc2145_set_fmt(struct v4l2_subdev *sd,
 
 	params = gc2145_get_sensor_params(sensor->frame_interval.denominator, mf->width, mf->height, &pixel_rate);
 	__v4l2_ctrl_s_ctrl_int64(sensor->ctrls.pixel_rate,
-				 pixel_rate);
+			gc2145_sensor_params_get_pixel_rate(&params,
+							    pixel_rate));
 	__v4l2_ctrl_s_ctrl(sensor->ctrls.hblank,
-			   params.win_height);
+			   gc2145_sensor_params_get_hblank(&params));
 	__v4l2_ctrl_s_ctrl(sensor->ctrls.vblank,
-			   params.win_width);
+			   gc2145_sensor_params_get_vblank(&params));
 out:
 	mutex_unlock(&sensor->lock);
 	return ret;

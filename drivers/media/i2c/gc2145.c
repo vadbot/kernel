@@ -414,6 +414,8 @@ struct gc2145_dev {
 
 	bool pending_mode_change;
 	bool flips_grabbed;
+	/* a fixed-value test pattern must not be metered, see s_ctrl */
+	bool test_pattern_holds_aec;
 
 	u8 current_bank;
 
@@ -795,7 +797,8 @@ static int gc2145_update_aec_enable(struct gc2145_dev *sensor)
 {
 	struct gc2145_ctrls *ctrls = &sensor->ctrls;
 	bool run = ctrls->auto_exposure->val != V4L2_EXPOSURE_MANUAL &&
-		   !(ctrls->aaa_lock->val & V4L2_LOCK_EXPOSURE);
+		   !(ctrls->aaa_lock->val & V4L2_LOCK_EXPOSURE) &&
+		   !sensor->test_pattern_holds_aec;
 
 	return gc2145_write(sensor, GC2145_P0_AEC_ENABLE, run ? 1 : 0);
 }
@@ -1549,6 +1552,7 @@ static int gc2145_s_ctrl(struct v4l2_ctrl *ctrl)
 	case V4L2_CID_TEST_PATTERN:
 		test1 = 0;
 		test2 = GC2145_DEBUG_MODE3_UPDATE_GAIN;
+		sensor->test_pattern_holds_aec = false;
 
 		if (val == GC2145_TEST_PATTERN_VGA_COLOR_BARS)
 			test1 = GC2145_DEBUG_MODE2_TEST_IMAGE;
@@ -1558,10 +1562,16 @@ static int gc2145_s_ctrl(struct v4l2_ctrl *ctrl)
 		else if (val == GC2145_TEST_PATTERN_SKIN_MAP)
 			test1 = GC2145_DEBUG_MODE2_SKIN_MAP;
 		else if (val >= GC2145_TEST_PATTERN_SOLID_COLOR) {
+			/*
+			 * The fixed value is a level, and both the update
+			 * gain bit and the AEC would amplify it: metering a
+			 * flat field drives the gain up until everything
+			 * except the black level saturates to white.
+			 */
 			test1 = GC2145_DEBUG_MODE2_TEST_IMAGE;
 			test2 = ((val - GC2145_TEST_PATTERN_SOLID_COLOR) << 4) |
-				GC2145_DEBUG_MODE3_FIX_VALUE_MODE |
-				GC2145_DEBUG_MODE3_UPDATE_GAIN;
+				GC2145_DEBUG_MODE3_FIX_VALUE_MODE;
+			sensor->test_pattern_holds_aec = true;
 		} else if (val != GC2145_TEST_PATTERN_DISABLED) {
 			dev_err(&sensor->i2c_client->dev, "test pattern out of range\n");
 			ret = -EINVAL;
@@ -1573,6 +1583,10 @@ static int gc2145_s_ctrl(struct v4l2_ctrl *ctrl)
 			break;
 
 		ret = gc2145_write(sensor, GC2145_P0_DEBUG_MODE3, test2);
+		if (ret)
+			break;
+
+		ret = gc2145_update_aec_enable(sensor);
 		break;
 
 	default:

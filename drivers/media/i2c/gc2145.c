@@ -1210,6 +1210,16 @@ static int gc2145_s_ctrl(struct v4l2_ctrl *ctrl)
 
 		return gc2145_write(sensor, 0x8d, test2);
 
+	case V4L2_CID_PIXEL_RATE:
+	case V4L2_CID_HBLANK:
+	case V4L2_CID_VBLANK:
+		/*
+		 * Read-only controls that only ever carry values computed
+		 * from the mode. They still reach us through the internal
+		 * s_ctrl helpers used to update them.
+		 */
+		return 0;
+
 #if 0
 	case V4L2_CID_EXPOSURE_METERING:
 		if (val == V4L2_EXPOSURE_METERING_AVERAGE)

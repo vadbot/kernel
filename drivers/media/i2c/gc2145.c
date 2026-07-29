@@ -2378,15 +2378,6 @@ static int gc2145_setup_mode(struct gc2145_dev *sensor,
 
 	gc2145_tx_write8(sensor, GC2145_P0_ISP_OUT_FORMAT, pix_fmt->fmt_setup);
 
-	// set gamma curve
-	gc2145_tx_update_bits(sensor, GC2145_P0_ISP_BLK_ENABLE1,
-			      GC2145_ISP_BLK_ENABLE1_GAMMA,
-			      GC2145_ISP_BLK_ENABLE1_GAMMA);
-
-	// disable denoising
-	gc2145_tx_update_bits(sensor, GC2145_P0_ISP_BLK_ENABLE1,
-			      GC2145_ISP_BLK_ENABLE1_DN, 0);
-
 	/* drive strength, for the byte clock leaving the parallel port */
 	gc2145_tx_write8(sensor, 0x24, pclk2 > 40000000 ? 0xff : 0x55);
 
@@ -2843,11 +2834,23 @@ static int gc2145_configure(struct gc2145_dev *sensor)
 	 * nothing but the edge map bits, so with the block off they look
 	 * like a plain greyscale and like nothing at all.
 	 */
+	/*
+	 * One write owns this register. Setting a bit of it from somewhere
+	 * else later only works if that somewhere always runs afterwards,
+	 * and the gamma bit was being set that way and reaching the sensor
+	 * clear: read back from a phone at a clean boot, this register was
+	 * exactly the value below and the fully programmed gamma curve at
+	 * P2:0x10-0x25 had never been switched on.
+	 *
+	 * Denoise stays off. It is perceptible but the strength knobs are
+	 * not, and whether it is wanted depends on the light.
+	 */
 	gc2145_tx_write8(sensor, GC2145_P0_ISP_BLK_ENABLE1,
 			 GC2145_ISP_BLK_ENABLE1_LSC |
 			 GC2145_ISP_BLK_ENABLE1_DD |
 			 GC2145_ISP_BLK_ENABLE1_INTERPOLATION |
-			 GC2145_ISP_BLK_ENABLE1_EE);
+			 GC2145_ISP_BLK_ENABLE1_EE |
+			 GC2145_ISP_BLK_ENABLE1_GAMMA);
 
 	gc2145_tx_write8(sensor, GC2145_P0_SYNC_MODE, sync_mode);
 

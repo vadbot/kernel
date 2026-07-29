@@ -132,7 +132,7 @@
 #define OV5640_REG_FW_CMD_PARA1		0x3025
 #define OV5640_REG_FW_CMD_PARA2		0x3026
 #define OV5640_REG_FW_CMD_PARA3		0x3027
-#define OV5640_REG_FW_CMD_PARA4		0x3028
+#define OV5640_REG_FW_CMD_RESULT	0x3028
 #define OV5640_REG_FW_STATUS		0x3029
 
 #define OV5640_REG_VCM_CONTROL4		0x3606
@@ -2614,7 +2614,7 @@ static int ov5640_copy_fw_to_device(struct ov5640_dev *sensor,
 	ov5640_write_reg(sensor, OV5640_REG_FW_CMD_PARA1, 0x00);
 	ov5640_write_reg(sensor, OV5640_REG_FW_CMD_PARA2, 0x00);
 	ov5640_write_reg(sensor, OV5640_REG_FW_CMD_PARA3, 0x00);
-	ov5640_write_reg(sensor, OV5640_REG_FW_CMD_PARA4, 0x00);
+	ov5640_write_reg(sensor, OV5640_REG_FW_CMD_RESULT, 0x00);
 	ov5640_write_reg(sensor, OV5640_REG_FW_STATUS, 0x7f);
 
 	// Start AF MCU
@@ -2642,17 +2642,41 @@ static int ov5640_copy_fw_to_device(struct ov5640_dev *sensor,
 	return -ETIMEDOUT;
 }
 
-static int ov5640_fw_command(struct ov5640_dev *sensor, int command)
+/*
+ * Issue a command to the autofocus firmware.
+ *
+ * The firmware takes a command when the ack register is set, and clears
+ * that register once the command has been carried out. Commands that
+ * move the lens hold it set for the whole scan, so only wait here for a
+ * previously issued command to be picked up, never for the one being
+ * issued - focus progress is reported through AUTO_FOCUS_STATUS.
+ */
+static int ov5640_fw_command(struct ov5640_dev *sensor, u8 command)
 {
+	struct i2c_client *client = sensor->i2c_client;
+	unsigned int i;
+	u8 ack = 1;
 	int ret;
 
-	ret = ov5640_write_reg(sensor, OV5640_REG_FW_CMD_MAIN, command);
-	if(ret)
+	for (i = 0; i < 10; i++) {
+		ret = ov5640_read_reg(sensor, OV5640_REG_FW_CMD_ACK, &ack);
+		if (ret)
+			return ret;
+		if (!ack)
+			break;
+
+		usleep_range(1000, 2000);
+	}
+
+	if (ack)
+		dev_dbg(&client->dev,
+			"previous focus command still pending, overriding it\n");
+
+	ret = ov5640_write_reg(sensor, OV5640_REG_FW_CMD_ACK, 0x01);
+	if (ret)
 		return ret;
 
-	msleep(5);
-
-	return 0;
+	return ov5640_write_reg(sensor, OV5640_REG_FW_CMD_MAIN, command);
 }
 
 static int ov5640_af_init(struct ov5640_dev *sensor)
@@ -3437,7 +3461,7 @@ static int ov5640_set_ctrl_exposure(struct ov5640_dev *sensor,
 	return ret;
 }
 
-static int ov5640_set_ctrl_focus(struct ov5640_dev *sensor, int command)
+static int ov5640_set_ctrl_focus(struct ov5640_dev *sensor, u8 command)
 {
 	struct i2c_client *client = sensor->i2c_client;
 	int ret;

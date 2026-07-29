@@ -1715,11 +1715,11 @@ static int gc2145_setup_awb(struct gc2145_dev *sensor,
 	// load awb settings
 	gc2145_set_registers(sensor, (void*)gc2145_awb_regs, sizeof(gc2145_awb_regs));
 
-	// awb window
-	gc2145_write(sensor, 0x1ec, x1 / ratio);
-	gc2145_write(sensor, 0x1ed, y1 / ratio);
-	gc2145_write(sensor, 0x1ee, x2 / ratio);
-	gc2145_write(sensor, 0x1ef, y2 / ratio);
+	// awb window (big window, page 0)
+	gc2145_write(sensor, 0x0ec, x1 / ratio);
+	gc2145_write(sensor, 0x0ed, y1 / ratio);
+	gc2145_write(sensor, 0x0ee, x2 / ratio);
+	gc2145_write(sensor, 0x0ef, y2 / ratio);
 
 	// eanble awb
 	gc2145_update_bits(sensor, 0x82, BIT(1), BIT(1));

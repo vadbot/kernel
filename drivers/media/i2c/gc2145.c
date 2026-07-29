@@ -220,7 +220,20 @@
 #define GC2145_P0_GLOBAL_GAIN		0xb0
 #define GC2145_GLOBAL_GAIN_UNITY		0x40
 #define GC2145_P0_AUTO_PREGAIN		0xb1
+#define GC2145_PREGAIN_UNITY			0x20
 #define GC2145_P0_AUTO_POSTGAIN		0xb2
+
+/*
+ * The global gain and the pre gain are multiplied together in one place
+ * and the product saturates at 16 unities. Measured: the output stops
+ * responding once global * pre reaches that, the knee sits where the
+ * product predicts it at three different pre gains, and it does not move
+ * when the exposure changes by two stops - so this is a clamp on the
+ * gain rather than the picture clipping. The post gain is applied after
+ * the clamp and does not count towards it.
+ */
+#define GC2145_TOTAL_GAIN_MAX \
+	(16 * GC2145_GLOBAL_GAIN_UNITY * GC2145_PREGAIN_UNITY)
 
 #define GC2145_P0_AWB_R_GAIN		0xb3
 #define GC2145_P0_AWB_G_GAIN		0xb4
@@ -1127,6 +1140,16 @@ gc2145_params_exposure_max(struct gc2145_sensor_params *p,
 }
 
 /*
+ * The largest pre gain the total gain clamp still lets through at a
+ * given global gain. Asking for more only widens the gap between the
+ * gain the control claims and the gain the picture got.
+ */
+static unsigned long gc2145_pregain_max(unsigned long global_gain)
+{
+	return min(255ul, GC2145_TOTAL_GAIN_MAX / global_gain);
+}
+
+/*
  * The exposure quantum that keeps lighting flicker out of the image: the
  * mains half period expressed in the units the exposure register counts.
  * A row slot takes 4 / pclk * row_period / slots_per_line seconds.
@@ -1408,7 +1431,7 @@ static int gc2145_s_ctrl(struct v4l2_ctrl *ctrl)
 	struct gc2145_dev *sensor = to_gc2145_dev(sd);
 	struct gc2145_ctrls *ctrls = &sensor->ctrls;
 	s32 val = ctrl->val;
-	unsigned long exposure_max;
+	unsigned long exposure_max, pregain_max;
 	int ret;
 	u8 test1, test2;
 
@@ -1448,6 +1471,18 @@ static int gc2145_s_ctrl(struct v4l2_ctrl *ctrl)
 		__v4l2_ctrl_modify_range(ctrls->exposure, 1, exposure_max, 1,
 					 min(ctrls->exposure->val,
 					     (s32)exposure_max));
+		break;
+
+	case V4L2_CID_ANALOGUE_GAIN:
+		/*
+		 * The two gains are clamped as a product, so how far the
+		 * digital one is worth moving depends on this one. Without
+		 * this the top of its range would silently do nothing.
+		 */
+		pregain_max = gc2145_pregain_max(val);
+		__v4l2_ctrl_modify_range(ctrls->d_gain, 1, pregain_max, 1,
+					 min(ctrls->d_gain->val,
+					     (s32)pregain_max));
 		break;
 	}
 

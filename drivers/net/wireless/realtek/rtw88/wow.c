@@ -236,6 +236,12 @@ static void rtw_wow_pattern_generate(struct rtw_dev *rtwdev,
 	}
 
 	rtw_pattern->crc = rtw_calc_crc(content, count);
+
+	/* A pattern that matches on something other than the addresses is
+	 * still usable, it just does not restrict the frame type.
+	 */
+	if (rtw_pattern->type == RTW_PATTERN_INVALID && rtw_pattern->crc)
+		rtw_pattern->type = RTW_PATTERN_VALID;
 }
 
 static void rtw_wow_pattern_clear_cam(struct rtw_dev *rtwdev)
@@ -252,19 +258,28 @@ static void rtw_wow_pattern_clear_cam(struct rtw_dev *rtwdev)
 
 static void rtw_wow_pattern_write(struct rtw_dev *rtwdev)
 {
+	const struct rtw_chip_ops *ops = rtwdev->chip->ops;
 	struct rtw_wow_param *rtw_wow = &rtwdev->wow;
 	struct rtw_wow_pattern *rtw_pattern = rtw_wow->patterns;
 	int i = 0;
 
-	for (i = 0; i < rtw_wow->pattern_cnt; i++)
-		rtw_wow_pattern_write_cam_ent(rtwdev, i, rtw_pattern + i);
+	for (i = 0; i < rtw_wow->pattern_cnt; i++) {
+		if (ops->wow_pattern_write)
+			ops->wow_pattern_write(rtwdev, i, rtw_pattern + i);
+		else
+			rtw_wow_pattern_write_cam_ent(rtwdev, i, rtw_pattern + i);
+	}
 }
 
 static void rtw_wow_pattern_clear(struct rtw_dev *rtwdev)
 {
+	const struct rtw_chip_ops *ops = rtwdev->chip->ops;
 	struct rtw_wow_param *rtw_wow = &rtwdev->wow;
 
-	rtw_wow_pattern_clear_cam(rtwdev);
+	if (ops->wow_pattern_clear)
+		ops->wow_pattern_clear(rtwdev);
+	else
+		rtw_wow_pattern_clear_cam(rtwdev);
 
 	rtw_wow->pattern_cnt = 0;
 	memset(rtw_wow->patterns, 0, sizeof(rtw_wow->patterns));
@@ -720,10 +735,37 @@ static int rtw_wow_enter_ps(struct rtw_dev *rtwdev)
 	return ret;
 }
 
+/* Chips without a wake frame pattern CAM keep the table at the end of the
+ * RX FIFO, so the FIFO has to be shrunk to make room for it while wowlan
+ * is armed.
+ */
+static void rtw_wow_set_rxff_boundary(struct rtw_dev *rtwdev, bool wow)
+{
+	const struct rtw_chip_info *chip = rtwdev->chip;
+	u16 rxff_bndy;
+
+	if (!chip->wow_reserved_rxff)
+		return;
+
+	/* reset MAC RX around the change */
+	rtw_write8_clr(rtwdev, REG_CR, BIT_MACRXEN | BIT_RXDMA_EN |
+		       BIT_HCI_RXDMA_EN);
+	rtw_write8_set(rtwdev, REG_CR, BIT_MACRXEN | BIT_RXDMA_EN |
+		       BIT_HCI_RXDMA_EN);
+
+	if (wow)
+		rxff_bndy = chip->rxff_size - chip->wow_reserved_rxff - 1;
+	else
+		rxff_bndy = chip->rxff_size - REPORT_BUF - 1;
+
+	rtw_write16(rtwdev, REG_TRXFF_BNDY + 2, rxff_bndy);
+}
+
 static void rtw_wow_stop_trx(struct rtw_dev *rtwdev)
 {
 	rtw_wow_bb_stop(rtwdev);
 	rtw_wow_rx_dma_stop(rtwdev);
+	rtw_wow_set_rxff_boundary(rtwdev, true);
 }
 
 static int rtw_wow_start(struct rtw_dev *rtwdev)
@@ -805,6 +847,7 @@ static int rtw_wow_stop(struct rtw_dev *rtwdev)
 
 static void rtw_wow_resume_trx(struct rtw_dev *rtwdev)
 {
+	rtw_wow_set_rxff_boundary(rtwdev, false);
 	rtw_wow_rx_dma_start(rtwdev);
 	rtw_wow_bb_start(rtwdev);
 	ieee80211_queue_delayed_work(rtwdev->hw, &rtwdev->watch_dog_work,

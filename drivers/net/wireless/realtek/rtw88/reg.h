@@ -272,6 +272,9 @@
 #define MAC_CLK_SPEED		80
 
 #define REG_CR			0x0100
+#define REG_PKT_BUFF_ACCESS_CTRL	0x0106
+#define RXPKT_BUF_SELECT		0xA5
+#define DISABLE_TRXPKT_BUF_ACCESS	0x00
 #define REG_TRXFF_BNDY		0x0114
 #define REG_RXFF_BNDY		0x011C
 #define REG_FE1IMR		0x0120
@@ -284,6 +287,9 @@
 #define BIT_FS_H2CCMD_INT	BIT(4)
 #define BIT_FS_HRCV_INT		BIT(5)
 #define REG_PKTBUF_DBG_CTRL	0x0140
+#define REG_RXPKTBUF_CTRL	0x0142
+#define REG_PKTBUF_DBG_DATA_L	0x0144
+#define REG_PKTBUF_DBG_DATA_H	0x0148
 #define REG_C2HEVT		0x01A0
 #define REG_MCUTST_1		0x01C0
 #define REG_MCUTST_II		0x01C4
@@ -554,6 +560,8 @@
 #define REG_WOW_CTRL		0x0690
 #define BIT_WOW_WOWEN		BIT(1)
 #define REG_WKFMCAM_CMD		0x0698
+/* the number of valid wake up frame patterns, same register */
+#define REG_WKFMCAM_NUM		REG_WKFMCAM_CMD
 #define BIT_WKFCAM_POLLING_V1	BIT(31)
 #define BIT_WKFCAM_CLR_V1	BIT(30)
 #define BIT_WKFCAM_WE		BIT(16)

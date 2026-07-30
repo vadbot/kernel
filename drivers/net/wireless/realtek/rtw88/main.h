@@ -51,6 +51,7 @@ extern const struct ieee80211_ops rtw_ops;
 
 struct rtw_dev;
 struct rtw_debugfs;
+struct rtw_wow_pattern;
 
 enum rtw_hci_type {
 	RTW_HCI_TYPE_PCIE,
@@ -913,6 +914,14 @@ struct rtw_chip_ops {
 				     struct rtw_tx_pkt_info *pkt_info,
 				     u8 *txdesc);
 
+	/* Wake up frame pattern table. Chips with a hardware CAM for it
+	 * leave these NULL and the common implementation is used, chips
+	 * that keep the table elsewhere provide their own.
+	 */
+	void (*wow_pattern_write)(struct rtw_dev *rtwdev, u8 idx,
+				  const struct rtw_wow_pattern *pattern);
+	void (*wow_pattern_clear)(struct rtw_dev *rtwdev);
+
 	/* for coex */
 	void (*coex_set_init)(struct rtw_dev *rtwdev);
 	void (*coex_set_ant_switch)(struct rtw_dev *rtwdev,
@@ -1294,6 +1303,10 @@ struct rtw_chip_info {
 	 */
 	u8 wow_gpio_index;
 	bool wow_gpio_high_active;
+	/* Bytes taken off the end of the RX FIFO to hold the wake up frame
+	 * pattern table, 0 if the table lives in a CAM of its own.
+	 */
+	u16 wow_reserved_rxff;
 	const u8 max_sched_scan_ssids;
 	const u16 max_scan_ie_len;
 

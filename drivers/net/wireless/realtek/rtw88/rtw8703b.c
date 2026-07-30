@@ -1631,7 +1631,13 @@ static void rtw8703b_phy_pwrtrack(struct rtw_dev *rtwdev)
 		rtw8703b_pwrtrack_set(rtwdev, path);
 	}
 
-	rtw8723x_pwrtrack_set_xtal(rtwdev, RF_PATH_A, delta);
+	/* Thermal crystal cap compensation would write the same register
+	 * field that CFO tracking drives, from a value derived only from
+	 * the efuse, so the two would keep overwriting each other. CFO
+	 * tracking reacts to the actual frequency error and is the more
+	 * useful of the two, so let it own the crystal cap. The vendor
+	 * driver also leaves xtal tracking off unless the efuse asks for it.
+	 */
 
 iqk:
 	if (do_iqk)

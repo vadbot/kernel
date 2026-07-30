@@ -16,6 +16,7 @@ enum rtw_wow_pattern_type {
 };
 
 enum rtw_wake_reason {
+	RTW_WOW_RSN_NONE = 0x0,
 	RTW_WOW_RSN_RX_PTK_REKEY = 0x1,
 	RTW_WOW_RSN_RX_GTK_REKEY = 0x2,
 	RTW_WOW_RSN_RX_DEAUTH = 0x8,

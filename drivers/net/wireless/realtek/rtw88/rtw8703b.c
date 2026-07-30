@@ -2137,9 +2137,11 @@ const struct rtw_chip_info rtw8703b_hw_spec = {
 
 	.iqk_threshold = 8,
 
+#ifdef CONFIG_PM
 	/* WOWLAN firmware exists, but not implemented yet */
 	.wow_fw_name = "rtw88/rtw8703b_wow_fw.bin",
 	.wowlan_stub = NULL,
+#endif
 	.max_scan_ie_len = IEEE80211_MAX_DATA_LEN,
 
 	/* Vendor driver has a time-based format, converted from
@@ -2192,7 +2194,9 @@ const struct rtw_chip_info rtw8703b_hw_spec = {
 EXPORT_SYMBOL(rtw8703b_hw_spec);
 
 MODULE_FIRMWARE("rtw88/rtw8703b_fw.bin");
+#ifdef CONFIG_PM
 MODULE_FIRMWARE("rtw88/rtw8703b_wow_fw.bin");
+#endif
 
 MODULE_AUTHOR("Fiona Klute <fiona.klute@gmx.de>");
 MODULE_DESCRIPTION("Realtek 802.11n wireless 8703b driver");

@@ -11,6 +11,7 @@
 #include "rx.h"
 #include "rtw8703b.h"
 #include "rtw8703b_tables.h"
+#include "wow.h"
 #include "rtw8723x.h"
 
 #define BIT_MASK_TXQ_INIT (BIT(7))
@@ -2021,6 +2022,132 @@ static const struct rtw_hw_reg_offset rtw8703b_edcca_th[] = {
 	},
 };
 
+#ifdef CONFIG_PM
+/* This chip has no wake up frame CAM, the table lives at the end of the RX
+ * packet buffer instead and is reached through the packet buffer debug
+ * access registers. Six 4 byte words per entry: validity and type flags
+ * plus the CRC, a reserved word, then the 16 byte mask.
+ */
+#define RTW8703B_WKFM_ENTRIES		16
+#define RTW8703B_WKFM_WORDS		6
+#define RTW8703B_WKFM_ENTRY_SIZE	(RTW8703B_WKFM_WORDS * 4)
+#define RTW8703B_WKFM_RESV		(RTW8703B_WKFM_ENTRIES *	       \
+					 RTW8703B_WKFM_ENTRY_SIZE)
+/* the buffer pointer addresses 8 bytes at a time */
+#define RTW8703B_RXBUF_GRANULARITY	8
+#define RTW8703B_RXBUF_CTRL_L		0x0f01
+#define RTW8703B_RXBUF_CTRL_H		0xf001
+
+static void rtw8703b_wow_pattern_write_word(struct rtw_dev *rtwdev,
+					    u16 rx_buf_ptr, bool high, u32 data)
+{
+	u8 val;
+	int i;
+
+	rtw_write16(rtwdev, REG_PKTBUF_DBG_CTRL, rx_buf_ptr);
+
+	if (high) {
+		rtw_write32(rtwdev, REG_PKTBUF_DBG_DATA_H, data);
+		rtw_write16(rtwdev, REG_RXPKTBUF_CTRL, RTW8703B_RXBUF_CTRL_H);
+	} else {
+		rtw_write32(rtwdev, REG_PKTBUF_DBG_DATA_L, data);
+		rtw_write16(rtwdev, REG_RXPKTBUF_CTRL, RTW8703B_RXBUF_CTRL_L);
+	}
+
+	for (i = 0; i < 100; i++) {
+		val = rtw_read8(rtwdev, REG_RXPKTBUF_CTRL);
+		if (!val)
+			return;
+		udelay(2);
+	}
+
+	rtw_err(rtwdev, "failed to write to the RX packet buffer\n");
+}
+
+static void rtw8703b_wow_pattern_write_entry(struct rtw_dev *rtwdev, u8 idx,
+					     const struct rtw_wow_pattern *p)
+{
+	u32 cam_start = rtwdev->chip->rxff_size - RTW8703B_WKFM_RESV;
+	u16 rx_buf_ptr;
+	u32 data;
+	int i;
+
+	rtw_write8(rtwdev, REG_PKT_BUFF_ACCESS_CTRL, RXPKT_BUF_SELECT);
+
+	for (i = 0; i < RTW8703B_WKFM_WORDS; i++) {
+		rx_buf_ptr = (cam_start + idx * RTW8703B_WKFM_ENTRY_SIZE +
+			      i * 4) / RTW8703B_RXBUF_GRANULARITY;
+
+		switch (i) {
+		case 0:
+			data = p->crc;
+			switch (p->type) {
+			case RTW_PATTERN_BROADCAST:
+				data |= BIT_WKFMCAM_BC | BIT_WKFMCAM_VALID;
+				break;
+			case RTW_PATTERN_MULTICAST:
+				data |= BIT_WKFMCAM_MC | BIT_WKFMCAM_VALID;
+				break;
+			case RTW_PATTERN_UNICAST:
+				data |= BIT_WKFMCAM_UC | BIT_WKFMCAM_VALID;
+				break;
+			case RTW_PATTERN_VALID:
+				data |= BIT_WKFMCAM_VALID;
+				break;
+			default:
+				data = 0;
+				break;
+			}
+			break;
+		case 1:
+			data = 0;
+			break;
+		default:
+			data = get_unaligned_le32(&p->mask[(i - 2) * 4]);
+			break;
+		}
+
+		rtw8703b_wow_pattern_write_word(rtwdev, rx_buf_ptr, i & 1, data);
+	}
+
+	rtw_write8(rtwdev, REG_PKT_BUFF_ACCESS_CTRL,
+		   DISABLE_TRXPKT_BUF_ACCESS);
+}
+
+static void rtw8703b_wow_pattern_clear(struct rtw_dev *rtwdev)
+{
+	const struct rtw_wow_pattern empty = { .type = RTW_PATTERN_INVALID };
+	int i;
+
+	for (i = 0; i < RTW8703B_WKFM_ENTRIES; i++)
+		rtw8703b_wow_pattern_write_entry(rtwdev, i, &empty);
+
+	rtw_write8(rtwdev, REG_WKFMCAM_NUM, 0);
+}
+
+static void rtw8703b_wow_pattern_write(struct rtw_dev *rtwdev, u8 idx,
+				       const struct rtw_wow_pattern *pattern)
+{
+	if (idx >= RTW8703B_WKFM_ENTRIES) {
+		rtw_warn(rtwdev, "wake up pattern %d out of range\n", idx);
+		return;
+	}
+
+	/* The table lives in the RX packet buffer, so whatever was there
+	 * before is not ours. Drop the lot before writing the first entry.
+	 */
+	if (idx == 0)
+		rtw8703b_wow_pattern_clear(rtwdev);
+
+	rtw8703b_wow_pattern_write_entry(rtwdev, idx, pattern);
+
+	/* The firmware walks every entry up to this count, so it has to be
+	 * right or it matches on leftovers and wakes us immediately.
+	 */
+	rtw_write8(rtwdev, REG_WKFMCAM_NUM, idx + 1);
+}
+#endif
+
 static const struct rtw_chip_ops rtw8703b_ops = {
 	.power_on		= rtw_power_on,
 	.power_off		= rtw_power_off,
@@ -2060,6 +2187,10 @@ static const struct rtw_chip_ops rtw8703b_ops = {
 	.config_tx_path		= NULL,
 	.config_txrx_mode	= NULL,
 	.fill_txdesc_checksum	= rtw8723x_fill_txdesc_checksum,
+#ifdef CONFIG_PM
+	.wow_pattern_write	= rtw8703b_wow_pattern_write,
+	.wow_pattern_clear	= rtw8703b_wow_pattern_clear,
+#endif
 
 	/* for coex */
 	.coex_set_init		= rtw8723x_coex_cfg_init,
@@ -2079,6 +2210,9 @@ static const struct rtw_chip_ops rtw8703b_ops = {
  */
 static const struct wiphy_wowlan_support rtw_wowlan_stub_8703b = {
 	.flags = WIPHY_WOWLAN_MAGIC_PKT | WIPHY_WOWLAN_DISCONNECT,
+	.n_patterns = RTW_MAX_PATTERN_NUM,
+	.pattern_max_len = RTW_MAX_PATTERN_SIZE,
+	.pattern_min_len = 1,
 };
 #endif
 
@@ -2151,12 +2285,10 @@ const struct rtw_chip_info rtw8703b_hw_spec = {
 #ifdef CONFIG_PM
 	.wow_fw_name = "rtw88/rtw8703b_wow_fw.bin",
 	.wowlan_stub = &rtw_wowlan_stub_8703b,
-	/* WL_HOST_WAKE, low active. Pattern matching is not wired up yet,
-	 * this chip keeps the table in the RX packet buffer rather than in
-	 * a CAM.
-	 */
+	/* WL_HOST_WAKE, low active */
 	.wow_gpio_index = 8,
 	.wow_gpio_high_active = false,
+	.wow_reserved_rxff = RTW8703B_WKFM_RESV,
 #endif
 	.max_scan_ie_len = IEEE80211_MAX_DATA_LEN,
 

@@ -909,6 +909,7 @@ void rtw_fw_set_disconnect_decision_cmd(struct rtw_dev *rtwdev, bool enable)
 
 void rtw_fw_set_wowlan_ctrl_cmd(struct rtw_dev *rtwdev, bool enable)
 {
+	const struct rtw_chip_info *chip = rtwdev->chip;
 	struct rtw_wow_param *rtw_wow = &rtwdev->wow;
 	u8 h2c_pkt[H2C_PKT_SIZE] = {0};
 
@@ -924,6 +925,17 @@ void rtw_fw_set_wowlan_ctrl_cmd(struct rtw_dev *rtwdev, bool enable)
 			SET_WOWLAN_REKEY_WAKEUP_ENABLE(h2c_pkt, enable);
 		if (rtw_wow->pattern_cnt)
 			SET_WOWLAN_PATTERN_MATCH_ENABLE(h2c_pkt, enable);
+	}
+
+	/* Tell the firmware how it is supposed to let the host know that it
+	 * wants to be woken up: either by toggling a dedicated pin, or by
+	 * signalling on the bus for hosts that can be woken by that.
+	 */
+	if (chip->wow_gpio_index) {
+		SET_WOWLAN_GPIO_NUM(h2c_pkt, chip->wow_gpio_index);
+		SET_WOWLAN_GPIO_ACTIVE(h2c_pkt, chip->wow_gpio_high_active);
+	} else if (rtw_hci_type(rtwdev) == RTW_HCI_TYPE_SDIO) {
+		SET_WOWLAN_DATAPIN_WAKEUP_ENABLE(h2c_pkt, enable);
 	}
 
 	rtw_fw_send_h2c_command(rtwdev, h2c_pkt);

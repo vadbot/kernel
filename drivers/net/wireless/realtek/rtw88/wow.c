@@ -52,6 +52,14 @@ static void rtw_wow_show_wakeup_reason(struct rtw_dev *rtwdev)
 		wakeup.net_detect = &nd_info;
 		rtw_dbg(rtwdev, RTW_DBG_WOW, "Rx NLO\n");
 		break;
+	case RTW_WOW_RSN_NONE:
+		/* Woken by something else entirely, the device has nothing
+		 * to report.
+		 */
+		rtw_dbg(rtwdev, RTW_DBG_WOW, "WOW: not the wakeup source\n");
+		ieee80211_report_wowlan_wakeup(rtwdev->wow.wow_vif, NULL,
+					       GFP_KERNEL);
+		return;
 	default:
 		rtw_warn(rtwdev, "Unknown wakeup reason %x\n", reason);
 		ieee80211_report_wowlan_wakeup(rtwdev->wow.wow_vif, NULL,

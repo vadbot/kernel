@@ -446,6 +446,11 @@ static void rtw_wow_avoid_reset_mac(struct rtw_dev *rtwdev)
 		rtw_write8(rtwdev, REG_RSV_CTRL,
 			   BIT_WLOCK_1C_B6 | BIT_R_DIS_PRST);
 		break;
+	case RTW_HCI_TYPE_SDIO:
+		/* SDIO has no bus level reset signal that would reach the
+		 * MAC core, so there is nothing to disable here.
+		 */
+		break;
 	default:
 		rtw_warn(rtwdev, "Unsupported hci type to disable reset MAC\n");
 		break;

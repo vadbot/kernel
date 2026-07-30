@@ -309,13 +309,31 @@ static void rtw_wow_rx_dma_start(struct rtw_dev *rtwdev)
 	rtw_write32_clr(rtwdev, REG_RXPKT_NUM, BIT_RW_RELEASE);
 }
 
+/* The 8051 based parts report whether the wowlan firmware has taken over
+ * in REG_WOW_CTRL, the newer ones don't have that and are checked via the
+ * wake reason and the RX path state instead.
+ */
+static int rtw_wow_check_fw_status_legacy(struct rtw_dev *rtwdev,
+					  bool wow_enable)
+{
+	u8 check;
+
+	return read_poll_timeout(rtw_read8, check,
+				 !!(check & BIT_WOW_WOWEN) == wow_enable,
+				 20000, 500000, true, rtwdev, REG_WOW_CTRL);
+}
+
 static int rtw_wow_check_fw_status(struct rtw_dev *rtwdev, bool wow_enable)
 {
 	int ret;
 	u8 check;
 	u32 check_dis;
 
-	if (wow_enable) {
+	if (rtw_chip_wcpu_8051(rtwdev)) {
+		ret = rtw_wow_check_fw_status_legacy(rtwdev, wow_enable);
+		if (ret)
+			goto wow_fail;
+	} else if (wow_enable) {
 		ret = read_poll_timeout(rtw_read8, check, !check, 1000,
 					100000, true, rtwdev,
 					REG_WOWLAN_WAKE_REASON);

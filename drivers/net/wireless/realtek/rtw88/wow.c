@@ -413,6 +413,44 @@ static void rtw_wow_fw_security_type(struct rtw_dev *rtwdev)
 					data.group_key_type);
 }
 
+/* Park the chip pin that signals a wakeup to the host at its inactive
+ * level. The firmware drives it to the active one when it wants the host
+ * awake, so anything else we do to it looks like a wakeup.
+ */
+static void rtw_wow_park_wake_gpio(struct rtw_dev *rtwdev)
+{
+	const struct rtw_chip_info *chip = rtwdev->chip;
+	u8 index = chip->wow_gpio_index;
+	u16 reg;
+
+	if (!index)
+		return;
+
+	if (index <= 7) {
+		reg = REG_GPIO_PIN_CTRL;
+	} else if (index <= 15) {
+		reg = REG_GPIO_PIN_CTRL_2;
+		index -= 8;
+	} else {
+		rtw_warn(rtwdev, "invalid wakeup gpio %d\n", index);
+		return;
+	}
+
+	/* pin driven by the GPIO block */
+	rtw_write8_clr(rtwdev, reg + 3, BIT(index));
+
+	/* Set the level before enabling the output, otherwise turning the
+	 * driver on can put the pin at the active level for a moment and
+	 * the host latches that as a wakeup.
+	 */
+	if (chip->wow_gpio_high_active)
+		rtw_write8_clr(rtwdev, reg + 1, BIT(index));
+	else
+		rtw_write8_set(rtwdev, reg + 1, BIT(index));
+
+	rtw_write8_set(rtwdev, reg + 2, BIT(index));
+}
+
 static int rtw_wow_fw_start(struct rtw_dev *rtwdev)
 {
 	if (rtw_wow_mgd_linked(rtwdev)) {
@@ -427,6 +465,7 @@ static int rtw_wow_fw_start(struct rtw_dev *rtwdev)
 		rtw_fw_channel_switch(rtwdev, true);
 	}
 
+	rtw_wow_park_wake_gpio(rtwdev);
 	rtw_fw_set_wowlan_ctrl_cmd(rtwdev, true);
 	rtw_fw_set_remote_wake_ctrl_cmd(rtwdev, true);
 
@@ -446,6 +485,7 @@ static int rtw_wow_fw_stop(struct rtw_dev *rtwdev)
 
 	rtw_fw_set_wowlan_ctrl_cmd(rtwdev, false);
 	rtw_fw_set_remote_wake_ctrl_cmd(rtwdev, false);
+	rtw_wow_park_wake_gpio(rtwdev);
 
 	return rtw_wow_check_fw_status(rtwdev, false);
 }

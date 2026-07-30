@@ -1289,6 +1289,11 @@ struct rtw_chip_info {
 
 	const char *wow_fw_name;
 	const struct wiphy_wowlan_support *wowlan_stub;
+	/* Chip GPIO the firmware pulses to signal a wakeup to the host,
+	 * 0 if the chip has no such pin wired up.
+	 */
+	u8 wow_gpio_index;
+	bool wow_gpio_high_active;
 	const u8 max_sched_scan_ssids;
 	const u16 max_scan_ie_len;
 

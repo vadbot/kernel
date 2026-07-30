@@ -2071,6 +2071,17 @@ static const struct rtw_chip_ops rtw8703b_ops = {
 	.coex_set_wl_rx_gain	= rtw8703b_coex_set_wl_rx_gain,
 };
 
+#ifdef CONFIG_PM
+/* Waking on a failed GTK rekey is not offered: cfg80211 only accepts it
+ * together with WIPHY_WOWLAN_SUPPORTS_GTK_REKEY, and claiming that would
+ * mean the driver reads the rekey result back out of the firmware on
+ * resume, which it cannot do yet.
+ */
+static const struct wiphy_wowlan_support rtw_wowlan_stub_8703b = {
+	.flags = WIPHY_WOWLAN_MAGIC_PKT | WIPHY_WOWLAN_DISCONNECT,
+};
+#endif
+
 const struct rtw_chip_info rtw8703b_hw_spec = {
 	.ops = &rtw8703b_ops,
 	.id = RTW_CHIP_TYPE_8703B,
@@ -2138,9 +2149,14 @@ const struct rtw_chip_info rtw8703b_hw_spec = {
 	.iqk_threshold = 8,
 
 #ifdef CONFIG_PM
-	/* WOWLAN firmware exists, but not implemented yet */
 	.wow_fw_name = "rtw88/rtw8703b_wow_fw.bin",
-	.wowlan_stub = NULL,
+	.wowlan_stub = &rtw_wowlan_stub_8703b,
+	/* WL_HOST_WAKE, low active. Pattern matching is not wired up yet,
+	 * this chip keeps the table in the RX packet buffer rather than in
+	 * a CAM.
+	 */
+	.wow_gpio_index = 8,
+	.wow_gpio_high_active = false,
 #endif
 	.max_scan_ie_len = IEEE80211_MAX_DATA_LEN,
 

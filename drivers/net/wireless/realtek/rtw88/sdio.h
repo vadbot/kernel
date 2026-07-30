@@ -156,6 +156,11 @@ struct rtw_sdio {
 
 	void *irq_thread;
 
+	/* out of band wakeup line from the chip to the host, <= 0 if the
+	 * board does not have one
+	 */
+	int wake_irq;
+
 	struct workqueue_struct *txwq;
 	struct rtw_sdio_work_data *tx_handler_data;
 	struct sk_buff_head tx_queue[RTK_MAX_TX_QUEUE_NUM];

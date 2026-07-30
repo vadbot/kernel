@@ -9,6 +9,8 @@
 #include <linux/module.h>
 #include <linux/mmc/host.h>
 #include <linux/mmc/sdio_func.h>
+#include <linux/of_irq.h>
+#include <linux/pm_wakeirq.h>
 #include "main.h"
 #include "mac.h"
 #include "debug.h"
@@ -1112,16 +1114,106 @@ static void rtw_sdio_handle_interrupt(struct sdio_func *sdio_func)
 	rtwsdio->irq_thread = NULL;
 }
 
+/* The device signals that it wants the system awake over a dedicated line
+ * rather than over the SDIO bus. Nothing has to be done about it beyond
+ * accounting for the wakeup, but the interrupt does have to be taken, see
+ * rtw_sdio_request_wake_irq().
+ */
+static irqreturn_t rtw_sdio_wake_isr(int irq, void *data)
+{
+	struct rtw_dev *rtwdev = data;
+
+	pm_wakeup_event(rtwdev->dev, 0);
+
+	return IRQ_HANDLED;
+}
+
+static int rtw_sdio_request_wake_irq(struct rtw_dev *rtwdev,
+				     struct sdio_func *sdio_func)
+{
+	struct rtw_sdio *rtwsdio = (struct rtw_sdio *)rtwdev->priv;
+	struct device *dev = &sdio_func->dev;
+	int ret;
+
+	rtwsdio->wake_irq = of_irq_get(dev->of_node, 0);
+	if (rtwsdio->wake_irq == -EPROBE_DEFER)
+		return rtwsdio->wake_irq;
+
+	/* Boards which don't wire up a wakeup line are fine, they just
+	 * cannot be woken by the device.
+	 */
+	if (rtwsdio->wake_irq <= 0) {
+		rtwsdio->wake_irq = 0;
+		return 0;
+	}
+
+	/* Keep the interrupt requested and enabled for as long as the
+	 * device is bound, rather than letting the PM core own it and only
+	 * enable it around suspend. The line is edge triggered, and an edge
+	 * that arrives while it is disabled stays pending until something
+	 * takes it, which would be the moment the PM core enables it on the
+	 * next suspend, aborting that suspend for a wakeup that already
+	 * happened.
+	 */
+	ret = devm_request_threaded_irq(dev, rtwsdio->wake_irq, NULL,
+					rtw_sdio_wake_isr, IRQF_ONESHOT,
+					"rtw88-wake", rtwdev);
+	if (ret) {
+		rtw_err(rtwdev, "failed to request wake irq %d\n",
+			rtwsdio->wake_irq);
+		rtwsdio->wake_irq = 0;
+		return ret;
+	}
+
+	device_init_wakeup(dev, true);
+
+	ret = dev_pm_set_wake_irq(dev, rtwsdio->wake_irq);
+	if (ret) {
+		rtw_err(rtwdev, "failed to set wake irq\n");
+		device_init_wakeup(dev, false);
+		rtwsdio->wake_irq = 0;
+		return ret;
+	}
+
+	return 0;
+}
+
+static void rtw_sdio_free_wake_irq(struct rtw_dev *rtwdev)
+{
+	struct rtw_sdio *rtwsdio = (struct rtw_sdio *)rtwdev->priv;
+
+	if (!rtwsdio->wake_irq)
+		return;
+
+	dev_pm_clear_wake_irq(rtwdev->dev);
+	device_init_wakeup(rtwdev->dev, false);
+	rtwsdio->wake_irq = 0;
+}
+
 static int __maybe_unused rtw_sdio_suspend(struct device *dev)
 {
 	struct sdio_func *func = dev_to_sdio_func(dev);
 	struct ieee80211_hw *hw = dev_get_drvdata(dev);
 	struct rtw_dev *rtwdev = hw->priv;
+	struct rtw_sdio *rtwsdio = (struct rtw_sdio *)rtwdev->priv;
 	int ret;
 
 	ret = sdio_set_host_pm_flags(func, MMC_PM_KEEP_POWER);
-	if (ret)
+	if (ret) {
 		rtw_err(rtwdev, "Failed to host PM flag MMC_PM_KEEP_POWER");
+		return ret;
+	}
+
+	/* Only ask the host to keep servicing SDIO interrupts if there is
+	 * no dedicated wakeup line to use instead.
+	 */
+	if (!rtwsdio->wake_irq && device_may_wakeup(dev) &&
+	    (sdio_get_host_pm_caps(func) & MMC_PM_WAKE_SDIO_IRQ)) {
+		ret = sdio_set_host_pm_flags(func, MMC_PM_WAKE_SDIO_IRQ);
+		if (ret)
+			rtw_err(rtwdev,
+				"Failed to set host PM flag MMC_PM_WAKE_SDIO_IRQ");
+	}
 
 	return ret;
 }
@@ -1388,14 +1480,20 @@ int rtw_sdio_probe(struct sdio_func *sdio_func,
 	if (ret)
 		goto err_destroy_txwq;
 
+	ret = rtw_sdio_request_wake_irq(rtwdev, sdio_func);
+	if (ret)
+		goto err_free_irq;
+
 	ret = rtw_register_hw(rtwdev, hw);
 	if (ret) {
 		rtw_err(rtwdev, "failed to register hw");
-		goto err_free_irq;
+		goto err_free_wake_irq;
 	}
 
 	return 0;
 
+err_free_wake_irq:
+	rtw_sdio_free_wake_irq(rtwdev);
 err_free_irq:
 	rtw_sdio_free_irq(rtwdev, sdio_func);
 err_destroy_txwq:
@@ -1423,6 +1521,7 @@ void rtw_sdio_remove(struct sdio_func *sdio_func)
 
 	rtw_unregister_hw(rtwdev, hw);
 	rtw_sdio_disable_interrupt(rtwdev);
+	rtw_sdio_free_wake_irq(rtwdev);
 	rtw_sdio_free_irq(rtwdev, sdio_func);
 	rtw_sdio_declaim(rtwdev, sdio_func);
 	rtw_sdio_deinit_tx(rtwdev);

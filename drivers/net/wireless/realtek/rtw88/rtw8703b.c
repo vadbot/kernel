@@ -1736,12 +1736,22 @@ static void rtw8703b_adaptivity(struct rtw_dev *rtwdev)
 	rtw_phy_set_edcca_th(rtwdev, l2h, h2l);
 }
 
+/* The efuse holds the crystal cap in a whole byte, but only six bits of it
+ * fit in the register field. The rest of the driver masks before using it,
+ * and so does the vendor driver, which keeps the masked value as the
+ * default CFO tracking falls back to.
+ */
+static u8 rtw8703b_xtal_cap_default(struct rtw_dev *rtwdev)
+{
+	return rtwdev->efuse.crystal_cap & XCAP_MASK_8703B;
+}
+
 static void rtw8703b_cfo_init(struct rtw_dev *rtwdev)
 {
 	struct rtw_dm_info *dm_info = &rtwdev->dm_info;
 	struct rtw_cfo_track *cfo = &dm_info->cfo_track;
 
-	cfo->crystal_cap = rtwdev->efuse.crystal_cap;
+	cfo->crystal_cap = rtw8703b_xtal_cap_default(rtwdev);
 	cfo->is_adjust = true;
 	cfo->atc_enable = rtw_read32_mask(rtwdev, REG_OFDM1_CFOTRK, BIT_EN_ATC);
 }
@@ -1753,6 +1763,7 @@ static void rtw8703b_set_crystal_cap_reg(struct rtw_dev *rtwdev, u8 crystal_cap)
 	struct rtw_cfo_track *cfo = &dm_info->cfo_track;
 	u32 val = 0;
 
+	crystal_cap &= XCAP_MASK_8703B;
 	val = XCAP_EXTEND(crystal_cap);
 	cfo->crystal_cap = crystal_cap;
 	rtw_write32_mask(rtwdev, REG_AFE_CTRL3, BIT_MASK_XTAL, val);
@@ -1774,12 +1785,13 @@ static void rtw8703b_cfo_tracking_reset(struct rtw_dev *rtwdev)
 {
 	struct rtw_dm_info *dm_info = &rtwdev->dm_info;
 	struct rtw_cfo_track *cfo = &dm_info->cfo_track;
+	u8 def_cap = rtw8703b_xtal_cap_default(rtwdev);
 
 	cfo->is_adjust = true;
 
-	if (cfo->crystal_cap > rtwdev->efuse.crystal_cap)
+	if (cfo->crystal_cap > def_cap)
 		rtw8703b_set_crystal_cap(rtwdev, cfo->crystal_cap - 1);
-	else if (cfo->crystal_cap < rtwdev->efuse.crystal_cap)
+	else if (cfo->crystal_cap < def_cap)
 		rtw8703b_set_crystal_cap(rtwdev, cfo->crystal_cap + 1);
 }
 
@@ -1823,7 +1835,8 @@ static void rtw8703b_cfo_need_adjust(struct rtw_dev *rtwdev, s32 cfo_avg)
 
 	if (!rtw_coex_disabled(rtwdev)) {
 		cfo->is_adjust = false;
-		rtw8703b_set_crystal_cap(rtwdev, rtwdev->efuse.crystal_cap);
+		rtw8703b_set_crystal_cap(rtwdev,
+					 rtw8703b_xtal_cap_default(rtwdev));
 	}
 }
 

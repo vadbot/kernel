@@ -279,7 +279,8 @@
 #define REG_RXFF_BNDY		0x011C
 #define REG_FE1IMR		0x0120
 #define BIT_FS_RXDONE		BIT(16)
-#define REG_CPWM		0x012C
+#define REG_HISRE		0x012C
+#define REG_CPWM		0x012F
 #define REG_FWIMR		0x0130
 #define BIT_FS_H2CCMD_INT_EN	BIT(4)
 #define BIT_FS_HRCV_INT_EN	BIT(5)

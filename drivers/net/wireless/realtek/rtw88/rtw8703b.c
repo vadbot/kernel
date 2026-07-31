@@ -1781,6 +1781,20 @@ static void rtw8703b_set_crystal_cap(struct rtw_dev *rtwdev, u8 crystal_cap)
 	rtw_dbg(rtwdev, RTW_DBG_CFO, "[CFO] XTAL=0x%x\n", crystal_cap);
 }
 
+static void rtw8703b_cfo_set_atc(struct rtw_dev *rtwdev, bool enable)
+{
+	struct rtw_dm_info *dm_info = &rtwdev->dm_info;
+	struct rtw_cfo_track *cfo = &dm_info->cfo_track;
+
+	if (cfo->atc_enable == enable)
+		return;
+
+	rtw_write32_mask(rtwdev, REG_OFDM1_CFOTRK, BIT_EN_ATC, enable);
+	cfo->atc_enable = enable;
+	rtw_dbg(rtwdev, RTW_DBG_CFO, "[CFO] ATC: %s\n",
+		enable ? "enabled" : "disabled");
+}
+
 static void rtw8703b_cfo_tracking_reset(struct rtw_dev *rtwdev)
 {
 	struct rtw_dm_info *dm_info = &rtwdev->dm_info;
@@ -1793,6 +1807,11 @@ static void rtw8703b_cfo_tracking_reset(struct rtw_dev *rtwdev)
 		rtw8703b_set_crystal_cap(rtwdev, cfo->crystal_cap - 1);
 	else if (cfo->crystal_cap < def_cap)
 		rtw8703b_set_crystal_cap(rtwdev, cfo->crystal_cap + 1);
+
+	/* Nothing is correcting the frequency error while the cap walks
+	 * back, so leave that to the demodulator.
+	 */
+	rtw8703b_cfo_set_atc(rtwdev, true);
 }
 
 #define REPORT_TO_KHZ(val) ({typeof(val) _v = (val); (_v << 1) + (_v >> 1); })
@@ -1838,20 +1857,6 @@ static void rtw8703b_cfo_need_adjust(struct rtw_dev *rtwdev, s32 cfo_avg)
 		rtw8703b_set_crystal_cap(rtwdev,
 					 rtw8703b_xtal_cap_default(rtwdev));
 	}
-}
-
-static void rtw8703b_cfo_set_atc(struct rtw_dev *rtwdev, bool enable)
-{
-	struct rtw_dm_info *dm_info = &rtwdev->dm_info;
-	struct rtw_cfo_track *cfo = &dm_info->cfo_track;
-
-	if (cfo->atc_enable == enable)
-		return;
-
-	rtw_write32_mask(rtwdev, REG_OFDM1_CFOTRK, BIT_EN_ATC, enable);
-	cfo->atc_enable = enable;
-	rtw_dbg(rtwdev, RTW_DBG_CFO, "[CFO] ATC: %s\n",
-		enable ? "enabled" : "disabled");
 }
 
 static void rtw8703b_cfo_track(struct rtw_dev *rtwdev)

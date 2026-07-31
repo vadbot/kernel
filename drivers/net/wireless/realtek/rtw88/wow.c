@@ -720,7 +720,7 @@ static int rtw_wow_enter_linked_ps(struct rtw_dev *rtwdev)
 	struct ieee80211_vif *wow_vif = rtw_wow->wow_vif;
 	struct rtw_vif *rtwvif = (struct rtw_vif *)wow_vif->drv_priv;
 
-	rtw_enter_lps(rtwdev, rtwvif->port);
+	rtw_enter_lps(rtwdev, rtwvif);
 
 	return 0;
 }

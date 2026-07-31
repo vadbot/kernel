@@ -715,6 +715,7 @@ struct rtw_lps_conf {
 	u8 rlbm;
 	u8 smart_ps;
 	u8 port_id;
+	u8 dtim_period;
 	bool sec_cam_backup;
 	bool pattern_cam_backup;
 };
@@ -829,6 +830,7 @@ struct rtw_vif {
 	u8 bssid[ETH_ALEN];
 	u8 port;
 	u8 bcn_ctrl;
+	u8 dtim_period;
 	struct list_head rsvd_page_list;
 	struct ieee80211_tx_queue_params tx_params[IEEE80211_NUM_ACS];
 	const struct rtw_vif_port *conf;
@@ -1257,6 +1259,11 @@ struct rtw_chip_info {
 	bool ht_supported;
 	bool vht_supported;
 	u8 lps_deep_mode_supported;
+	/* Let the firmware skip beacons in LPS according to the DTIM period
+	 * of the BSS (RLBM mode 2) rather than waking up for every single
+	 * beacon. Only set this where it has been verified on hardware.
+	 */
+	bool lps_rlbm_dtim;
 
 	/* init values */
 	u8 sys_func_en;

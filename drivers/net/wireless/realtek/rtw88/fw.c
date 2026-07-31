@@ -44,7 +44,7 @@ static const struct rtw_hw_reg_desc fw_c2h_regs[] = {
 	{REG_FWISR, MASKDWORD, "FWISR"},
 	{REG_FWISR, BIT_FS_H2CCMD_INT, "CPWM"},
 	{REG_FWISR, BIT_FS_HRCV_INT, "HRECV"},
-	{REG_CPWM, MASKDWORD, "REG_CPWM"},
+	{REG_HISRE, MASKDWORD, "REG_HISRE"},
 };
 
 static const struct rtw_hw_reg_desc fw_core_regs[] = {

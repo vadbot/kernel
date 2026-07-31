@@ -1711,24 +1711,18 @@ static void rtw8703b_adaptivity_init(struct rtw_dev *rtwdev)
 	rtw_write32_mask(rtwdev, REG_EDCCA_DCNF, BIT(21) | BIT(20), 0x1);
 }
 
-#define IGI_TARGET 0x32
 static void rtw8703b_adaptivity(struct rtw_dev *rtwdev)
 {
 	struct rtw_dm_info *dm_info = &rtwdev->dm_info;
 	s8 l2h, h2l;
 	u8 igi;
-	u8 l2h_dyn_min;
 
 	igi = dm_info->igi_history[0];
 	if (dm_info->edcca_mode == RTW_EDCCA_NORMAL) {
 		l2h = max_t(s8, igi + EDCCA_IGI_L2H_DIFF, EDCCA_TH_L2H_LB);
 		h2l = l2h - EDCCA_L2H_H2L_DIFF_NORMAL;
 	} else {
-		l2h_dyn_min = (u8)(dm_info->l2h_th_ini + IGI_TARGET);
-		if (igi < l2h_dyn_min)
-			l2h = igi;
-		else
-			l2h = l2h_dyn_min;
+		l2h = min_t(s8, igi, dm_info->l2h_th_ini);
 		h2l = l2h - EDCCA_L2H_H2L_DIFF;
 	}
 
@@ -2266,8 +2260,8 @@ const struct rtw_chip_info rtw8703b_hw_spec = {
 	.tx_stbc = false,
 	.max_power_index = 0x3f,
 	.edcca_th = rtw8703b_edcca_th,
-	.l2h_th_ini_cs = 10, /* -50 dBm */
-	.l2h_th_ini_ad = -11,
+	.l2h_th_ini_cs = 10 + EDCCA_IGI_BASE, /* -50 dBm */
+	.l2h_th_ini_ad = -11 + EDCCA_IGI_BASE,
 	.ampdu_density = IEEE80211_HT_MPDU_DENSITY_16,
 	.usb_tx_agg_desc_num = 1, /* Not sure if this chip has USB interface */
 	.hw_feature_report = true,

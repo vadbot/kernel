@@ -949,16 +949,17 @@ static void query_phy_status_cck(struct rtw_dev *rtwdev, u8 *phy_raw,
 				 struct rtw_rx_pkt_stat *pkt_stat)
 {
 	struct phy_status_8703b *phy_status = (struct phy_status_8703b *)phy_raw;
-	u8 vga_idx = phy_status->cck_agc_rpt_ofdm_cfosho_a & VGA_BITS;
-	u8 lna_idx = phy_status->cck_agc_rpt_ofdm_cfosho_a & LNA_L_BITS;
+	u8 vga_idx = FIELD_GET(VGA_BITS, phy_status->cck_agc_rpt_ofdm_cfosho_a);
+	u8 lna_l = FIELD_GET(LNA_L_BITS, phy_status->cck_agc_rpt_ofdm_cfosho_a);
+	u8 lna_h = FIELD_GET(LNA_H_BIT, phy_status->cck_rpt_b_ofdm_cfosho_b);
+	u8 lna_idx;
 	s8 rx_power;
 
 	if (rtwdev->dm_info.rx_cck_agc_report_type == 1)
-		lna_idx = FIELD_PREP(BIT_LNA_H_MASK,
-				     phy_status->cck_rpt_b_ofdm_cfosho_b & LNA_H_BIT)
-			| FIELD_PREP(BIT_LNA_L_MASK, lna_idx);
+		lna_idx = FIELD_PREP(BIT_LNA_H_MASK, lna_h) |
+			  FIELD_PREP(BIT_LNA_L_MASK, lna_l);
 	else
-		lna_idx = FIELD_PREP(BIT_LNA_L_MASK, lna_idx);
+		lna_idx = FIELD_PREP(BIT_LNA_L_MASK, lna_l);
 	rx_power = get_cck_rx_pwr(rtwdev, lna_idx, vga_idx);
 
 	pkt_stat->rx_power[RF_PATH_A] = rx_power;

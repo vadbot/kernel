@@ -96,6 +96,11 @@ struct phy_status_8703b {
 
 #define	REG_EDCCA_DCNF 0x0e24
 
+/* the part of the OFDM swing value that reads back from
+ * REG_OFDM_0_XA_TX_IQ_IMBALANCE, the table entry shifted right by 22
+ */
+#define BIT_MASK_OFDM_SWING GENMASK(31, 22)
+
 /* RF registers */
 #define RF_RCK1 0x1E
 

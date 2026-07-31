@@ -551,19 +551,63 @@ static int rtw8703b_read_efuse(struct rtw_dev *rtwdev, u8 *log_map)
 	return 0;
 }
 
+/* Power tracking counts from wherever the swing already is, so it has to
+ * start from what the BB was actually programmed with rather than from a
+ * guess. Find that by looking the register contents up in the same tables
+ * the tracking then indexes, as the vendor driver's get_swing_index() and
+ * get_cck_swing_index() do. The fixed values are only what it falls back
+ * to when the register holds something that is not in the table.
+ *
+ * rtw8703b_phy_set_param() reloads the BB table immediately before calling
+ * this, and IQK only runs later, so what is read here is always the table
+ * value and never something power tracking or IQK has since written.
+ */
+#define RTW8703B_DEF_OFDM_SWING_IDX 30
+#define RTW8703B_DEF_CCK_SWING_IDX 20
+
+static u8 rtw8703b_get_ofdm_swing_idx(struct rtw_dev *rtwdev)
+{
+	u32 swing;
+	u8 i;
+
+	swing = rtw_read32_mask(rtwdev, REG_OFDM_0_XA_TX_IQ_IMBALANCE,
+				BIT_MASK_OFDM_SWING);
+
+	for (i = 0; i < RTW_OFDM_SWING_TABLE_SIZE; i++)
+		if (swing == rtw8703b_ofdm_swing_table[i] >> 22)
+			return i;
+
+	rtw_warn(rtwdev, "unexpected ofdm swing 0x%03x\n", swing);
+
+	return RTW8703B_DEF_OFDM_SWING_IDX;
+}
+
+static u8 rtw8703b_get_cck_swing_idx(struct rtw_dev *rtwdev)
+{
+	u8 swing;
+	u8 i;
+
+	/* the first of the CCK filter taps, which is the one the swing
+	 * table is unambiguous in
+	 */
+	swing = rtw_read8(rtwdev, rtw8703b_cck_pwr_regs[0]);
+
+	for (i = 0; i < RTW_CCK_SWING_TABLE_SIZE; i++)
+		if (swing == rtw8703b_cck_swing_table[i][0])
+			return i;
+
+	rtw_warn(rtwdev, "unexpected cck swing 0x%02x\n", swing);
+
+	return RTW8703B_DEF_CCK_SWING_IDX;
+}
+
 static void rtw8703b_pwrtrack_init(struct rtw_dev *rtwdev)
 {
 	struct rtw_dm_info *dm_info = &rtwdev->dm_info;
 	u8 path;
 
-	/* TODO: The vendor driver selects these using tables in
-	 * halrf_powertracking_ce.c, functions are called
-	 * get_swing_index and get_cck_swing_index. There the current
-	 * fixed values are only the defaults in case no match is
-	 * found.
-	 */
-	dm_info->default_ofdm_index = 30;
-	dm_info->default_cck_index = 20;
+	dm_info->default_ofdm_index = rtw8703b_get_ofdm_swing_idx(rtwdev);
+	dm_info->default_cck_index = rtw8703b_get_cck_swing_idx(rtwdev);
 
 	for (path = RF_PATH_A; path < rtwdev->hal.rf_path_num; path++) {
 		ewma_thermal_init(&dm_info->avg_thermal[path]);

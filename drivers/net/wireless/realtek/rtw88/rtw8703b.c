@@ -2260,6 +2260,7 @@ const struct rtw_chip_info rtw8703b_hw_spec = {
 	.ht_supported = true,
 	.vht_supported = false,
 	.lps_deep_mode_supported = 0,
+	.lps_rlbm_dtim = true,
 
 	.sys_func_en = 0xFD,
 	.pwr_on_seq = card_enable_flow_8703b,

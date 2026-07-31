@@ -434,6 +434,9 @@ static void rtw_ops_bss_info_changed(struct ieee80211_hw *hw,
 			coex_stat->wl_beacon_interval = conf->beacon_int;
 	}
 
+	if (changed & BSS_CHANGED_BEACON_INFO)
+		rtwvif->dtim_period = conf->dtim_period;
+
 	if (changed & BSS_CHANGED_BEACON) {
 		rtw_set_dtim_period(rtwdev, conf->dtim_period);
 		rtw_fw_download_rsvd_page(rtwdev);

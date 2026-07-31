@@ -231,9 +231,20 @@ static void rtw_enter_lps_core(struct rtw_dev *rtwdev)
 	struct rtw_lps_conf *conf = &rtwdev->lps_conf;
 
 	conf->state = RTW_RF_OFF;
-	conf->awake_interval = 1;
-	conf->rlbm = 1;
 	conf->smart_ps = 2;
+
+	/* Sleeping through whole DTIM periods is only safe when the period
+	 * is known and small enough to fit the awake interval field. Fall
+	 * back to listening to every beacon otherwise.
+	 */
+	if (rtwdev->chip->lps_rlbm_dtim &&
+	    conf->dtim_period > 0 && conf->dtim_period < 16) {
+		conf->rlbm = 2;
+		conf->awake_interval = conf->dtim_period + 1;
+	} else {
+		conf->rlbm = 1;
+		conf->awake_interval = 1;
+	}
 
 	rtw_coex_lps_notify(rtwdev, COEX_LPS_ENABLE);
 
@@ -243,7 +254,7 @@ static void rtw_enter_lps_core(struct rtw_dev *rtwdev)
 	set_bit(RTW_FLAG_LEISURE_PS, rtwdev->flags);
 }
 
-static void __rtw_enter_lps(struct rtw_dev *rtwdev, u8 port_id)
+static void __rtw_enter_lps(struct rtw_dev *rtwdev, struct rtw_vif *rtwvif)
 {
 	struct rtw_lps_conf *conf = &rtwdev->lps_conf;
 
@@ -251,7 +262,8 @@ static void __rtw_enter_lps(struct rtw_dev *rtwdev, u8 port_id)
 		return;
 
 	conf->mode = RTW_MODE_LPS;
-	conf->port_id = port_id;
+	conf->port_id = rtwvif->port;
+	conf->dtim_period = rtwvif->dtim_period;
 
 	rtw_enter_lps_core(rtwdev);
 }
@@ -274,14 +286,14 @@ static void __rtw_leave_lps(struct rtw_dev *rtwdev)
 	rtw_leave_lps_core(rtwdev);
 }
 
-void rtw_enter_lps(struct rtw_dev *rtwdev, u8 port_id)
+void rtw_enter_lps(struct rtw_dev *rtwdev, struct rtw_vif *rtwvif)
 {
 	lockdep_assert_held(&rtwdev->mutex);
 
 	if (rtwdev->coex.stat.wl_force_lps_ctrl)
 		return;
 
-	__rtw_enter_lps(rtwdev, port_id);
+	__rtw_enter_lps(rtwdev, rtwvif);
 	__rtw_enter_lps_deep(rtwdev);
 }
 

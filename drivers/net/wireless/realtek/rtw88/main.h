@@ -1772,6 +1772,10 @@ struct rtw_dm_info {
 	u8 thermal_meter_lck;
 	s8 delta_power_index[RTW_RF_PATH_MAX];
 	s8 delta_power_index_last[RTW_RF_PATH_MAX];
+	/* thermal correction for the crystal cap, added to whatever base
+	 * CFO tracking has arrived at
+	 */
+	s8 xtal_offset;
 	u8 default_ofdm_index;
 	u8 default_cck_index;
 	bool pwr_trk_triggered;

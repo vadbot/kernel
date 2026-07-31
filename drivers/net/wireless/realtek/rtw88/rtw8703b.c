@@ -571,6 +571,7 @@ static void rtw8703b_pwrtrack_init(struct rtw_dev *rtwdev)
 	}
 	dm_info->pwr_trk_triggered = false;
 	dm_info->pwr_trk_init_trigger = true;
+	dm_info->xtal_offset = 0;
 	dm_info->thermal_meter_k = rtwdev->efuse.thermal_meter_k;
 	dm_info->txagc_remnant_cck = 0;
 	dm_info->txagc_remnant_ofdm[RF_PATH_A] = 0;
@@ -1587,6 +1588,48 @@ static void rtw8703b_pwrtrack_set(struct rtw_dev *rtwdev, u8 path)
 	rtw_phy_set_tx_power_level(rtwdev, hal->current_channel);
 }
 
+/* Two things have a say in what the crystal cap ends up being: CFO tracking
+ * moves a base around to correct the frequency error it measures, and power
+ * tracking offsets that by however far the crystal has drifted with
+ * temperature. Keep the two apart and write the sum, so that neither undoes
+ * the other's work when it runs.
+ */
+#define XCAP_EXTEND(val) ({typeof(val) _v = (val); _v | _v << 6; })
+static void rtw8703b_write_crystal_cap(struct rtw_dev *rtwdev)
+{
+	struct rtw_dm_info *dm_info = &rtwdev->dm_info;
+	struct rtw_cfo_track *cfo = &dm_info->cfo_track;
+	u8 cap;
+
+	cap = clamp_t(s8, cfo->crystal_cap + dm_info->xtal_offset,
+		      0, XCAP_MASK_8703B);
+	rtw_write32_mask(rtwdev, REG_AFE_CTRL3, BIT_MASK_XTAL,
+			 XCAP_EXTEND(cap));
+}
+
+static void rtw8703b_pwrtrack_set_xtal(struct rtw_dev *rtwdev, u8 delta)
+{
+	struct rtw_dm_info *dm_info = &rtwdev->dm_info;
+	const struct rtw_rfe_def *rfe_def = rtw_get_rfe_def(rtwdev);
+	const struct rtw_pwr_track_tbl *tbl = rfe_def->pwr_track_tbl;
+	const s8 *pwrtrk_xtal;
+	s8 offset;
+
+	if (dm_info->thermal_avg[RF_PATH_A] >
+	    rtwdev->efuse.thermal_meter[RF_PATH_A])
+		pwrtrk_xtal = tbl->pwrtrk_xtal_p;
+	else
+		pwrtrk_xtal = tbl->pwrtrk_xtal_n;
+
+	offset = pwrtrk_xtal[delta];
+	if (dm_info->xtal_offset == offset)
+		return;
+
+	dm_info->xtal_offset = offset;
+	rtw8703b_write_crystal_cap(rtwdev);
+	rtw_dbg(rtwdev, RTW_DBG_RFK, "[XTAL] thermal offset=%d\n", offset);
+}
+
 static void rtw8703b_phy_pwrtrack(struct rtw_dev *rtwdev)
 {
 	struct rtw_dm_info *dm_info = &rtwdev->dm_info;
@@ -1631,13 +1674,7 @@ static void rtw8703b_phy_pwrtrack(struct rtw_dev *rtwdev)
 		rtw8703b_pwrtrack_set(rtwdev, path);
 	}
 
-	/* Thermal crystal cap compensation would write the same register
-	 * field that CFO tracking drives, from a value derived only from
-	 * the efuse, so the two would keep overwriting each other. CFO
-	 * tracking reacts to the actual frequency error and is the more
-	 * useful of the two, so let it own the crystal cap. The vendor
-	 * driver also leaves xtal tracking off unless the efuse asks for it.
-	 */
+	rtw8703b_pwrtrack_set_xtal(rtwdev, delta);
 
 iqk:
 	if (do_iqk)
@@ -1750,17 +1787,13 @@ static void rtw8703b_cfo_init(struct rtw_dev *rtwdev)
 	cfo->atc_enable = rtw_read32_mask(rtwdev, REG_OFDM1_CFOTRK, BIT_EN_ATC);
 }
 
-#define XCAP_EXTEND(val) ({typeof(val) _v = (val); _v | _v << 6; })
 static void rtw8703b_set_crystal_cap_reg(struct rtw_dev *rtwdev, u8 crystal_cap)
 {
 	struct rtw_dm_info *dm_info = &rtwdev->dm_info;
 	struct rtw_cfo_track *cfo = &dm_info->cfo_track;
-	u32 val = 0;
 
-	crystal_cap &= XCAP_MASK_8703B;
-	val = XCAP_EXTEND(crystal_cap);
-	cfo->crystal_cap = crystal_cap;
-	rtw_write32_mask(rtwdev, REG_AFE_CTRL3, BIT_MASK_XTAL, val);
+	cfo->crystal_cap = crystal_cap & XCAP_MASK_8703B;
+	rtw8703b_write_crystal_cap(rtwdev);
 }
 
 static void rtw8703b_set_crystal_cap(struct rtw_dev *rtwdev, u8 crystal_cap)

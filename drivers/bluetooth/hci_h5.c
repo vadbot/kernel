@@ -8,6 +8,7 @@
 
 #include <linux/acpi.h>
 #include <linux/bitrev.h>
+#include <linux/completion.h>
 #include <linux/crc-ccitt.h>
 #include <linux/errno.h>
 #include <linux/gpio/consumer.h>
@@ -80,6 +81,8 @@ struct h5 {
 
 	struct timer_list	timer;		/* Retransmission timer */
 	struct hci_uart		*hu;		/* Parent HCI UART */
+
+	struct completion	link_ready;	/* Sync handshake completed */
 
 	u8			tx_seq;		/* Next seq number to send */
 	u8			tx_ack;		/* Next ack number to send */
@@ -212,6 +215,53 @@ static void h5_peer_reset(struct hci_uart *hu)
 	hci_reset_dev(hu->hdev);
 }
 
+/* Put the link state machine back to where it is right after the controller
+ * has been powered up, and start the sync handshake. Everything the peer told
+ * us about the link - the window size, whether it wants CRC, whether the port
+ * ended up in hardware flow control - is a property of the session and has to
+ * be re-negotiated, so none of it may survive here. The controller has to be
+ * powered and the serial port set to the startup parameters already.
+ */
+static void h5_start_link(struct h5 *h5)
+{
+	skb_queue_purge(&h5->unack);
+	skb_queue_purge(&h5->rel);
+	skb_queue_purge(&h5->unrel);
+
+	h5_reset_rx(h5);
+
+	h5->state = H5_UNINITIALIZED;
+	h5->sleep = H5_AWAKE;
+	h5->tx_seq = 0;
+	h5->tx_ack = 0;
+	h5->tx_win = H5_TX_WIN_MAX;
+
+	clear_bit(H5_TX_ACK_REQ, &h5->flags);
+	clear_bit(H5_HW_FLOW_CONTROL, &h5->flags);
+
+	reinit_completion(&h5->link_ready);
+
+	/*
+	 * Wait one jiffy because the UART layer won't set HCI_UART_PROTO_READY,
+	 * which allows us to send link packets, until h5_open() returns.
+	 */
+	mod_timer(&h5->timer, jiffies + 1);
+}
+
+static void h5_stop_link(struct h5 *h5)
+{
+	timer_delete_sync(&h5->timer);
+
+	skb_queue_purge(&h5->unack);
+	skb_queue_purge(&h5->rel);
+	skb_queue_purge(&h5->unrel);
+
+	kfree_skb(h5->rx_skb);
+	h5->rx_skb = NULL;
+
+	h5->state = H5_UNINITIALIZED;
+}
+
 static int h5_open(struct hci_uart *hu)
 {
 	struct h5 *h5;
@@ -233,22 +283,16 @@ static int h5_open(struct hci_uart *hu)
 	skb_queue_head_init(&h5->rel);
 	skb_queue_head_init(&h5->unrel);
 
-	h5_reset_rx(h5);
+	init_completion(&h5->link_ready);
 
 	timer_setup(&h5->timer, h5_timed_event, 0);
-
-	h5->tx_win = H5_TX_WIN_MAX;
 
 	if (h5->vnd && h5->vnd->open)
 		h5->vnd->open(h5);
 
 	set_bit(HCI_UART_INIT_PENDING, &hu->hdev_flags);
 
-	/*
-	 * Wait one jiffy because the UART layer won't set HCI_UART_PROTO_READY,
-	 * which allows us to send link packets, until this function returns.
-	 */
-	mod_timer(&h5->timer, jiffies + 1);
+	h5_start_link(h5);
 
 	return 0;
 }
@@ -257,14 +301,7 @@ static int h5_close(struct hci_uart *hu)
 {
 	struct h5 *h5 = hu->priv;
 
-	timer_delete_sync(&h5->timer);
-
-	skb_queue_purge(&h5->unack);
-	skb_queue_purge(&h5->rel);
-	skb_queue_purge(&h5->unrel);
-
-	kfree_skb(h5->rx_skb);
-	h5->rx_skb = NULL;
+	h5_stop_link(h5);
 
 	if (h5->vnd && h5->vnd->close)
 		h5->vnd->close(h5);
@@ -370,6 +407,7 @@ static void h5_handle_internal_rx(struct hci_uart *hu)
 		}
 		BT_DBG("Three-wire init complete. tx_win %u", h5->tx_win);
 		h5->state = H5_ACTIVE;
+		complete_all(&h5->link_ready);
 		hci_uart_init_ready(hu);
 		return;
 	} else if (memcmp(data, sleep_req, 2) == 0) {

@@ -105,6 +105,8 @@ struct h5 {
 
 	struct gpio_desc *enable_gpio;
 	struct gpio_desc *device_wake_gpio;
+
+	bool powered;			/* Controller is powered up */
 };
 
 enum h5_driver_info {
@@ -115,6 +117,8 @@ struct h5_vnd {
 	int (*setup)(struct h5 *h5);
 	void (*open)(struct h5 *h5);
 	void (*close)(struct h5 *h5);
+	int (*power_on)(struct h5 *h5);
+	void (*power_off)(struct h5 *h5);
 	int (*suspend)(struct h5 *h5);
 	int (*resume)(struct h5 *h5);
 	const struct acpi_gpio_mapping *acpi_gpio_map;
@@ -262,9 +266,43 @@ static void h5_stop_link(struct h5 *h5)
 	h5->state = H5_UNINITIALIZED;
 }
 
+/* Power the controller up and put the serial port back to the parameters it
+ * comes out of reset with. Idempotent, so callers that cannot tell whether
+ * the controller is already running do not have to.
+ */
+static int h5_power_on(struct h5 *h5)
+{
+	int err;
+
+	if (h5->powered)
+		return 0;
+
+	if (h5->vnd && h5->vnd->power_on) {
+		err = h5->vnd->power_on(h5);
+		if (err)
+			return err;
+	}
+
+	h5->powered = true;
+
+	return 0;
+}
+
+static void h5_power_off(struct h5 *h5)
+{
+	if (!h5->powered)
+		return;
+
+	h5->powered = false;
+
+	if (h5->vnd && h5->vnd->power_off)
+		h5->vnd->power_off(h5);
+}
+
 static int h5_open(struct hci_uart *hu)
 {
 	struct h5 *h5;
+	int err;
 
 	BT_DBG("hu %p", hu);
 
@@ -290,6 +328,15 @@ static int h5_open(struct hci_uart *hu)
 	if (h5->vnd && h5->vnd->open)
 		h5->vnd->open(h5);
 
+	err = h5_power_on(h5);
+	if (err) {
+		if (h5->vnd && h5->vnd->close)
+			h5->vnd->close(h5);
+		if (!hu->serdev)
+			kfree(h5);
+		return err;
+	}
+
 	set_bit(HCI_UART_INIT_PENDING, &hu->hdev_flags);
 
 	h5_start_link(h5);
@@ -302,6 +349,7 @@ static int h5_close(struct hci_uart *hu)
 	struct h5 *h5 = hu->priv;
 
 	h5_stop_link(h5);
+	h5_power_off(h5);
 
 	if (h5->vnd && h5->vnd->close)
 		h5->vnd->close(h5);
@@ -954,6 +1002,10 @@ static int __maybe_unused h5_serdev_suspend(struct device *dev)
 	struct h5 *h5 = dev_get_drvdata(dev);
 	int ret = 0;
 
+	/* Nothing to put to sleep while the controller is powered down. */
+	if (!h5->powered)
+		return 0;
+
 	if (h5->vnd && h5->vnd->suspend)
 		ret = h5->vnd->suspend(h5);
 
@@ -964,6 +1016,9 @@ static int __maybe_unused h5_serdev_resume(struct device *dev)
 {
 	struct h5 *h5 = dev_get_drvdata(dev);
 	int ret = 0;
+
+	if (!h5->powered)
+		return 0;
 
 	if (h5->vnd && h5->vnd->resume)
 		ret = h5->vnd->resume(h5);
@@ -1035,11 +1090,6 @@ static void h5_btrtl_open(struct h5 *h5)
 	if (test_bit(H5_WAKEUP_DISABLE, &h5->flags))
 		set_bit(HCI_UART_NO_SUSPEND_NOTIFIER, &h5->hu->flags);
 
-	/* Devices always start with these fixed parameters */
-	serdev_device_set_flow_control(h5->hu->serdev, false);
-	serdev_device_set_parity(h5->hu->serdev, SERDEV_PARITY_EVEN);
-	serdev_device_set_baudrate(h5->hu->serdev, 115200);
-
 	if (!test_bit(H5_WAKEUP_DISABLE, &h5->flags)) {
 		pm_runtime_set_active(&h5->hu->serdev->dev);
 		pm_runtime_use_autosuspend(&h5->hu->serdev->dev);
@@ -1047,6 +1097,20 @@ static void h5_btrtl_open(struct h5 *h5)
 						 SUSPEND_TIMEOUT_MS);
 		pm_runtime_enable(&h5->hu->serdev->dev);
 	}
+}
+
+static void h5_btrtl_close(struct h5 *h5)
+{
+	if (!test_bit(H5_WAKEUP_DISABLE, &h5->flags))
+		pm_runtime_disable(&h5->hu->serdev->dev);
+}
+
+static int h5_btrtl_power_on(struct h5 *h5)
+{
+	/* Devices always start with these fixed parameters */
+	serdev_device_set_flow_control(h5->hu->serdev, false);
+	serdev_device_set_parity(h5->hu->serdev, SERDEV_PARITY_EVEN);
+	serdev_device_set_baudrate(h5->hu->serdev, 115200);
 
 	/* The controller needs reset to startup */
 	gpiod_set_value_cansleep(h5->enable_gpio, 0);
@@ -1057,15 +1121,12 @@ static void h5_btrtl_open(struct h5 *h5)
 	gpiod_set_value_cansleep(h5->enable_gpio, 1);
 	gpiod_set_value_cansleep(h5->device_wake_gpio, 1);
 	msleep(500);
+
+	return 0;
 }
 
-static void h5_btrtl_close(struct h5 *h5)
+static void h5_btrtl_power_off(struct h5 *h5)
 {
-	if (!test_bit(H5_WAKEUP_DISABLE, &h5->flags)) {
-		pm_runtime_dont_use_autosuspend(&h5->hu->serdev->dev);
-		pm_runtime_disable(&h5->hu->serdev->dev);
-	}
-
 	gpiod_set_value_cansleep(h5->device_wake_gpio, 0);
 	gpiod_set_value_cansleep(h5->enable_gpio, 0);
 }
@@ -1145,6 +1206,8 @@ static struct h5_vnd rtl_vnd = {
 	.setup		= h5_btrtl_setup,
 	.open		= h5_btrtl_open,
 	.close		= h5_btrtl_close,
+	.power_on	= h5_btrtl_power_on,
+	.power_off	= h5_btrtl_power_off,
 	.suspend	= h5_btrtl_suspend,
 	.resume		= h5_btrtl_resume,
 	.acpi_gpio_map	= acpi_btrtl_gpios,

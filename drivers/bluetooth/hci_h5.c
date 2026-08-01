@@ -34,6 +34,10 @@
 
 #define H5_ACK_TIMEOUT	msecs_to_jiffies(250)
 #define H5_SYNC_TIMEOUT	msecs_to_jiffies(100)
+/* Generous: the sync request is retried every H5_SYNC_TIMEOUT until the
+ * controller answers, and a freshly powered controller can take a while.
+ */
+#define H5_LINK_TIMEOUT	msecs_to_jiffies(5000)
 
 /*
  * Maximum Three-wire packet:
@@ -361,9 +365,59 @@ static int h5_close(struct hci_uart *hu)
 	return 0;
 }
 
+/* Called by the core when the HCI device is taken down, which is where
+ * rfkill and "bluetoothctl power off" end up. Without this the controller
+ * would stay powered until the driver is unbound.
+ */
+static int h5_hdev_shutdown(struct hci_dev *hdev)
+{
+	struct hci_uart *hu = hci_get_drvdata(hdev);
+	struct h5 *h5 = hu->priv;
+
+	h5_stop_link(h5);
+	h5_power_off(h5);
+
+	return 0;
+}
+
 static int h5_setup(struct hci_uart *hu)
 {
 	struct h5 *h5 = hu->priv;
+	int err;
+
+	/* Only a controller we know how to power back up may be powered down,
+	 * so both the hook and the quirk that drives it are tied to the vendor
+	 * having given us a way to do it. Doing this here rather than at probe
+	 * keeps it ahead of the first close without racing the deferred
+	 * registration that the link handshake triggers.
+	 */
+	if (h5->vnd && h5->vnd->power_off) {
+		hu->hdev->shutdown = h5_hdev_shutdown;
+		hci_set_quirk(hu->hdev, HCI_QUIRK_NON_PERSISTENT_SETUP);
+	}
+
+	/* HCI_QUIRK_NON_PERSISTENT_SETUP gets us called on every open of the
+	 * HCI device, and h5_hdev_shutdown() cut the controller's power when
+	 * it was last closed, so bring it back and re-run the handshake before
+	 * the vendor setup starts sending commands over the link. On the first
+	 * open after probe the controller is already up and h5_power_on() is a
+	 * no-op.
+	 */
+	if (!h5->powered) {
+		err = h5_power_on(h5);
+		if (err)
+			return err;
+
+		h5_start_link(h5);
+
+		if (!wait_for_completion_timeout(&h5->link_ready,
+						 H5_LINK_TIMEOUT)) {
+			bt_dev_err(hu->hdev, "Timed out waiting for link sync");
+			h5_stop_link(h5);
+			h5_power_off(h5);
+			return -ETIMEDOUT;
+		}
+	}
 
 	if (h5->vnd && h5->vnd->setup)
 		return h5->vnd->setup(h5);

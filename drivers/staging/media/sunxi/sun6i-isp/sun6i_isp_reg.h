@@ -290,6 +290,13 @@
 #define SUN6I_ISP_SATURATION_CFG_B(v)		(((v) << 8) & GENMASK(11, 8))
 #define SUN6I_ISP_SATURATION_CFG_GAIN(v)	(((v) << 16) & GENMASK(24, 16))
 
+/* LSC */
+
+#define SUN6I_ISP_LSC_CFG_REG			0x150
+#define SUN6I_ISP_LSC_CFG_CENTER_X(v)		((v) & GENMASK(12, 0))
+#define SUN6I_ISP_LSC_CFG_CENTER_Y(v)		(((v) << 13) & GENMASK(25, 13))
+#define SUN6I_ISP_LSC_CFG_SCALE(v)		(((v) << 26) & GENMASK(30, 26))
+
 /* CNR */
 
 #define SUN6I_ISP_CNR_REG			0x14c

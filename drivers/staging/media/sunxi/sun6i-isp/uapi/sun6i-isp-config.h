@@ -19,6 +19,7 @@
 #define SUN6I_ISP_MODULE_SHARP			(1U << 6)
 #define SUN6I_ISP_MODULE_RGB2RGB		(1U << 7)
 #define SUN6I_ISP_MODULE_GAMMA			(1U << 8)
+#define SUN6I_ISP_MODULE_LSC			(1U << 9)
 
 struct sun6i_isp_params_config_bayer {
 	__u16	offset_r;
@@ -90,6 +91,20 @@ struct sun6i_isp_params_config_gamma {
 	__u16	table[256];
 };
 
+/*
+ * Lens shading: the centre the falloff is measured from, a scale for how
+ * fast it runs, and a per-channel correction curve along the radius.
+ */
+struct sun6i_isp_params_config_lsc {
+	__u16	center_x;
+	__u16	center_y;
+	__u16	scale;
+
+	__u16	table_r[256];
+	__u16	table_g[256];
+	__u16	table_b[256];
+};
+
 struct sun6i_isp_params_config {
 	__u32					modules_used;
 
@@ -102,6 +117,7 @@ struct sun6i_isp_params_config {
 	struct sun6i_isp_params_config_sharp	sharp;
 	struct sun6i_isp_params_config_rgb2rgb	rgb2rgb;
 	struct sun6i_isp_params_config_gamma	gamma;
+	struct sun6i_isp_params_config_lsc	lsc;
 };
 
 #endif /* _UAPI_SUN6I_ISP_CONFIG_H */

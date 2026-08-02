@@ -96,7 +96,10 @@
 #define SUN6I_ISP_MODULE_EN_TG			BIT(20)
 #define SUN6I_ISP_MODULE_EN_ROT			BIT(21)
 #define SUN6I_ISP_MODULE_EN_CONTRAST		BIT(22)
+#define SUN6I_ISP_MODULE_EN_CNR			BIT(23)
 #define SUN6I_ISP_MODULE_EN_SATU		BIT(24)
+/* Only on sun8i-v3s-isp, which is the only variant with a disc module. */
+#define SUN6I_ISP_MODULE_EN_DISC		BIT(25)
 #define SUN6I_ISP_MODULE_EN_SRC1		BIT(30)
 #define SUN6I_ISP_MODULE_EN_SRC0		BIT(31)
 
@@ -241,6 +244,15 @@
 
 #define SUN6I_ISP_WB_CFG_REG			0x148
 #define SUN6I_ISP_WB_CFG_CLIP(v)		((v) & GENMASK(11, 0))
+
+/* CNR */
+
+#define SUN6I_ISP_CNR_REG			0x14c
+#define SUN6I_ISP_CNR_OFFSET(v)			((v) & GENMASK(11, 0))
+/*
+ * The upper half of this register is not configuration: the save block
+ * reports the measured chroma noise level back in GENMASK(31, 16).
+ */
 
 /* Global */
 

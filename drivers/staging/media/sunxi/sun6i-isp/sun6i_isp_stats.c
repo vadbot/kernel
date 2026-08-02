@@ -36,9 +36,9 @@
 /* Stats */
 
 static void sun6i_isp_stats_buffer_fill(struct sun6i_isp_device *isp_dev,
-					struct sun6i_isp_stats_buffer *stats)
+					struct sun6i_isp_stats_buffer *stats,
+					const void *base)
 {
-	const void *base = isp_dev->tables.stats.data;
 	u32 modules, blocks = 0;
 
 	/*
@@ -85,7 +85,8 @@ static void sun6i_isp_stats_buffer_fill(struct sun6i_isp_device *isp_dev,
  * Called from the frame finish interrupt, which is when the hardware is
  * done writing the buffer for this frame.
  */
-void sun6i_isp_stats_finish(struct sun6i_isp_device *isp_dev)
+void sun6i_isp_stats_finish(struct sun6i_isp_device *isp_dev,
+			    const void *base)
 {
 	struct sun6i_isp_stats_state *state = &isp_dev->stats.state;
 	struct sun6i_isp_stats_buffer *stats;
@@ -108,7 +109,7 @@ void sun6i_isp_stats_finish(struct sun6i_isp_device *isp_dev)
 
 	memset(stats, 0, sizeof(*stats));
 
-	sun6i_isp_stats_buffer_fill(isp_dev, stats);
+	sun6i_isp_stats_buffer_fill(isp_dev, stats, base);
 
 	stats->sequence =
 		isp_dev->captures[SUN6I_ISP_CAPTURE_MAIN].state.sequence;

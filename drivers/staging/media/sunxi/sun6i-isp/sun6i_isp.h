@@ -61,7 +61,14 @@ struct sun6i_isp_tables {
 
 	struct sun6i_isp_table	lut;
 	struct sun6i_isp_table	drc;
-	struct sun6i_isp_table	stats;
+
+	/*
+	 * Two statistics buffers, so the copy out of one can be deferred to
+	 * the interrupt thread while the hardware fills the other.
+	 */
+	struct sun6i_isp_table	stats[2];
+	unsigned int		stats_index;
+	int			stats_done;
 };
 
 struct sun6i_isp_device {

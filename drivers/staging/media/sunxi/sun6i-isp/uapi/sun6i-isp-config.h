@@ -17,6 +17,7 @@
 #define SUN6I_ISP_MODULE_CONTRAST		(1U << 4)
 #define SUN6I_ISP_MODULE_SATURATION		(1U << 5)
 #define SUN6I_ISP_MODULE_SHARP			(1U << 6)
+#define SUN6I_ISP_MODULE_RGB2RGB		(1U << 7)
 
 struct sun6i_isp_params_config_bayer {
 	__u16	offset_r;
@@ -77,6 +78,12 @@ struct sun6i_isp_params_config_sharp {
 	__u8	max;
 };
 
+/* A 3x3 colour correction matrix and a per-channel offset. */
+struct sun6i_isp_params_config_rgb2rgb {
+	__u16	matrix[3][3];
+	__u16	offset[3];
+};
+
 struct sun6i_isp_params_config {
 	__u32					modules_used;
 
@@ -87,6 +94,7 @@ struct sun6i_isp_params_config {
 	struct sun6i_isp_params_config_contrast	contrast;
 	struct sun6i_isp_params_config_saturation	saturation;
 	struct sun6i_isp_params_config_sharp	sharp;
+	struct sun6i_isp_params_config_rgb2rgb	rgb2rgb;
 };
 
 #endif /* _UAPI_SUN6I_ISP_CONFIG_H */

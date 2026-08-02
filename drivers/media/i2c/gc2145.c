@@ -3137,8 +3137,19 @@ static int gc2145_probe(struct i2c_client *client)
 		goto entity_cleanup;
 
 	ret = gc2145_identify(sensor);
-	if (ret)
+	if (ret) {
+		/*
+		 * The camera is not reachable this early during boot on
+		 * some boards - see the same comment in the hm5065 driver.
+		 * Losing the probe here costs the whole camera stack, since
+		 * the bridge waits for every sensor before it registers
+		 * anything, so ask to be probed again later.
+		 */
+		if (ret != -ENODEV)
+			ret = -EPROBE_DEFER;
+
 		goto power_off;
+	}
 
 	ret = gc2145_init_controls(sensor);
 	if (ret)

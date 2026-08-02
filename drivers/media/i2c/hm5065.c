@@ -2351,8 +2351,22 @@ static int hm5065_probe(struct i2c_client *client)
 		goto entity_cleanup;
 
 	ret = hm5065_identify(sensor);
-	if (ret)
+	if (ret) {
+		/*
+		 * The camera is not reachable this early during boot on
+		 * some boards - it answers nothing at all, however long it
+		 * is given and however many times it is power cycled, and
+		 * only starts talking once the machine is up. Before the
+		 * identification moved into probe nothing noticed, because
+		 * the first transfer happened when the device was opened.
+		 * Ask to be probed again rather than losing the camera for
+		 * the rest of the boot.
+		 */
+		if (ret != -ENODEV)
+			ret = -EPROBE_DEFER;
+
 		goto power_off;
+	}
 
 	ret = hm5065_init_controls(sensor);
 	if (ret)

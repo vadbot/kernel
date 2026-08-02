@@ -2100,9 +2100,13 @@ static int hm5065_power_on(struct device *dev)
 	struct hm5065_dev *sensor = to_hm5065_dev(sd);
 	int ret;
 
+	/* the chip is held in reset already, see the pin request */
 	ret = regulator_bulk_enable(HM5065_NUM_SUPPLIES, sensor->supplies);
 	if (ret)
 		return ret;
+
+	/* the supplies are shared with the other camera, let them settle */
+	usleep_range(10000, 12000);
 
 	/* pick the rate before the clock starts, not while it runs */
 	ret = clk_set_rate(sensor->xclk, 24000000);

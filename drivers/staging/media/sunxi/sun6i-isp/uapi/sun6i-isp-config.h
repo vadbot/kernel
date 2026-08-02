@@ -24,6 +24,8 @@
 #define SUN6I_ISP_MODULE_AE			(1U << 11)
 #define SUN6I_ISP_MODULE_AF			(1U << 12)
 #define SUN6I_ISP_MODULE_HIST			(1U << 13)
+#define SUN6I_ISP_MODULE_AWB			(1U << 14)
+#define SUN6I_ISP_MODULE_AFS			(1U << 15)
 
 struct sun6i_isp_params_config_bayer {
 	__u16	offset_r;
@@ -147,6 +149,22 @@ struct sun6i_isp_params_config_hist {
 	__u8	mode;
 };
 
+/*
+ * White balance gathers over a window with no zone grid of its own, and
+ * takes a pair of saturation limits. The zone counts in the window are
+ * ignored here.
+ */
+struct sun6i_isp_params_config_awb {
+	struct sun6i_isp_params_config_h3a_window	window;
+
+	__u16	saturation[2];
+};
+
+/* Flicker avoidance, a single tuning value. */
+struct sun6i_isp_params_config_afs {
+	__u8	anti_flicker;
+};
+
 struct sun6i_isp_params_config {
 	__u32					modules_used;
 
@@ -164,6 +182,8 @@ struct sun6i_isp_params_config {
 	struct sun6i_isp_params_config_ae	ae;
 	struct sun6i_isp_params_config_af	af;
 	struct sun6i_isp_params_config_hist	hist;
+	struct sun6i_isp_params_config_awb	awb;
+	struct sun6i_isp_params_config_afs	afs;
 };
 
 #endif /* _UAPI_SUN6I_ISP_CONFIG_H */

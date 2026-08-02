@@ -305,8 +305,10 @@ static irqreturn_t sun6i_isp_interrupt(int irq, void *private)
 	 * at the same time (one ISR call), handle them in chronology order.
 	 */
 
-	if (status & SUN6I_ISP_FE_INT_STA_FINISH)
+	if (status & SUN6I_ISP_FE_INT_STA_FINISH) {
 		sun6i_isp_capture_finish(isp_dev);
+		sun6i_isp_stats_finish(isp_dev);
+	}
 
 	if (status & SUN6I_ISP_FE_INT_STA_PARA_LOAD) {
 		sun6i_isp_state_complete(isp_dev);
@@ -513,13 +515,22 @@ static int sun6i_isp_probe(struct platform_device *platform_dev)
 		goto error_proc;
 	}
 
-	ret = sun6i_isp_params_setup(isp_dev);
+	ret = sun6i_isp_stats_setup(isp_dev);
 	if (ret) {
-		dev_err(dev, "failed to setup params\n");
+		dev_err(dev, "failed to setup stats\n");
 		goto error_capture;
 	}
 
+	ret = sun6i_isp_params_setup(isp_dev);
+	if (ret) {
+		dev_err(dev, "failed to setup params\n");
+		goto error_stats;
+	}
+
 	return 0;
+
+error_stats:
+	sun6i_isp_stats_cleanup(isp_dev);
 
 error_capture:
 	sun6i_isp_capture_cleanup(isp_dev);
@@ -546,6 +557,7 @@ static void sun6i_isp_remove(struct platform_device *platform_dev)
 	struct sun6i_isp_device *isp_dev = platform_get_drvdata(platform_dev);
 
 	sun6i_isp_params_cleanup(isp_dev);
+	sun6i_isp_stats_cleanup(isp_dev);
 	sun6i_isp_capture_cleanup(isp_dev);
 	sun6i_isp_proc_cleanup(isp_dev);
 	sun6i_isp_v4l2_cleanup(isp_dev);

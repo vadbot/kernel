@@ -186,4 +186,101 @@ struct sun6i_isp_params_config {
 	struct sun6i_isp_params_config_afs	afs;
 };
 
+/*
+ * Statistics
+ *
+ * Each block below is a straight copy of the region the hardware DMAs
+ * into, so the layouts here are the hardware's, not a repacking.
+ *
+ * These are TENTATIVE. The record sizes and counts are read out of the
+ * vendor parsers, but which sum is which colour is inferred from how the
+ * vendor weights them, and the exposure block has an unresolved question
+ * over it (see below). Expect the meanings, not the sizes, to be
+ * corrected once this has been run against known input.
+ */
+
+#define V4L2_META_FMT_SUN6I_ISP_STATS v4l2_fourcc('S', '6', 'I', 'S') /* Allwinner A31 ISP Statistics */
+
+#define SUN6I_ISP_STAT_HIST			(1U << 0)
+#define SUN6I_ISP_STAT_AE			(1U << 1)
+#define SUN6I_ISP_STAT_AF			(1U << 2)
+#define SUN6I_ISP_STAT_AFS			(1U << 3)
+#define SUN6I_ISP_STAT_AWB			(1U << 4)
+
+/*
+ * 128 bins over a 256 level range, so bin i covers luminance 2 * i + 1.
+ * The vendor treats the top four bins as the clipped count.
+ */
+struct sun6i_isp_stats_hist {
+	__u32	bins[128];
+};
+
+/*
+ * Per-zone channel sums. The fourth word is not read by the vendor.
+ *
+ * Only the first 64 zones are known to be a plane. The vendor points a
+ * second plane at zone 64 and a third beyond the end of this region
+ * entirely, which does not reconcile with the region being this size, so
+ * the whole region is handed over as zones and the tail is whatever the
+ * hardware actually put there. Do not assume zones[64] onwards are more
+ * of the same until this is settled on hardware.
+ */
+struct sun6i_isp_stats_ae_zone {
+	__u32	sum[3];
+	__u32	unused;
+};
+
+struct sun6i_isp_stats_ae {
+	struct sun6i_isp_stats_ae_zone	zones[96];
+};
+
+/*
+ * The vendor pairs these as value[0] + value[2] and value[1] + value[3],
+ * which are presumably two band energies, and never reads the header.
+ */
+struct sun6i_isp_stats_af_zone {
+	__u32	value[4];
+};
+
+struct sun6i_isp_stats_af {
+	__u8				header[256];
+	struct sun6i_isp_stats_af_zone	zones[64];
+};
+
+/* Flicker detection samples. Element meaning not established. */
+struct sun6i_isp_stats_afs {
+	__u32	samples[128];
+};
+
+/*
+ * Per-window channel sums and the pixel count they cover. The vendor
+ * discards a window whose count is under 8 and otherwise normalises by
+ * count >> 3. Up to a 16 by 16 grid, with the origin depending on the
+ * bayer phase.
+ */
+struct sun6i_isp_stats_awb_window {
+	__u32	sum[3];
+	__u32	count;
+};
+
+struct sun6i_isp_stats_awb {
+	struct sun6i_isp_stats_awb_window	windows[256];
+};
+
+/*
+ * blocks_valid says which of the following were enabled for the frame;
+ * the rest are left zeroed. The sum ordering is believed to be red,
+ * green, blue.
+ */
+struct sun6i_isp_stats_buffer {
+	__u32				blocks_valid;
+	__u32				sequence;
+
+	struct sun6i_isp_stats_hist	hist;
+	struct sun6i_isp_stats_ae	ae;
+	struct sun6i_isp_stats_af	af;
+	struct sun6i_isp_stats_afs	afs;
+	struct sun6i_isp_stats_awb	awb;
+};
+
 #endif /* _UAPI_SUN6I_ISP_CONFIG_H */

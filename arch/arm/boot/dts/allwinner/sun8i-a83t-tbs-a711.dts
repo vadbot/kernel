@@ -260,30 +260,41 @@
 	pinctrl-0 = <&csi_8bit_parallel_pins>, <&csi_mclk_pin>;
 	status = "okay";
 
-	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
-
-		csi_hm5065_ep: endpoint@0 {
+	ports {
+		/*
+		 * Both cameras sit on the parallel port. Only one of them is
+		 * linked at a time, which is chosen in the media graph.
+		 */
+		port@0 {
 			reg = <0>;
-			remote-endpoint = <&hm5065_ep>;
-			bus-width = <8>;
-			data-active = <1>;
-			pclk-sample = <0>;
-			hsync-active = <0>;
-			vsync-active = <1>;
-		};
+			#address-cells = <1>;
+			#size-cells = <0>;
 
-		csi_gc2145_ep: endpoint@1 {
-			reg = <1>;
-			remote-endpoint = <&gc2145_ep>;
-			bus-width = <8>;
-			hsync-active = <1>;
-			vsync-active = <1>;
-			data-active = <1>;
-			pclk-sample = <1>;
+			csi_hm5065_ep: endpoint@0 {
+				reg = <0>;
+				remote-endpoint = <&hm5065_ep>;
+				bus-width = <8>;
+				data-active = <1>;
+				pclk-sample = <0>;
+				hsync-active = <0>;
+				vsync-active = <1>;
+			};
+
+			csi_gc2145_ep: endpoint@1 {
+				reg = <1>;
+				remote-endpoint = <&gc2145_ep>;
+				bus-width = <8>;
+				hsync-active = <1>;
+				vsync-active = <1>;
+				data-active = <1>;
+				pclk-sample = <1>;
+			};
 		};
 	};
+};
+
+&isp {
+	status = "okay";
 };
 
 &de {

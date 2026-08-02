@@ -222,6 +222,35 @@ sun6i_isp_params_configure_gamma(struct sun6i_isp_device *isp_dev,
 }
 
 static void
+sun6i_isp_params_configure_lsc(struct sun6i_isp_device *isp_dev,
+			       const struct sun6i_isp_params_config *config)
+{
+	const struct sun6i_isp_params_config_lsc *lsc = &config->lsc;
+	unsigned int offset = SUN6I_ISP_TABLE_LENS_OFFSET;
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_LSC_CFG_REG,
+			     SUN6I_ISP_LSC_CFG_CENTER_X(lsc->center_x) |
+			     SUN6I_ISP_LSC_CFG_CENTER_Y(lsc->center_y) |
+			     SUN6I_ISP_LSC_CFG_SCALE(lsc->scale));
+
+	/* The three curves sit back to back at the start of the buffer. */
+
+	sun6i_isp_params_table_write(isp_dev, &isp_dev->tables.lut, offset,
+				     SUN6I_ISP_FE_CTRL_LENS_UPDATE,
+				     lsc->table_r, sizeof(lsc->table_r));
+	offset += sizeof(lsc->table_r);
+
+	sun6i_isp_params_table_write(isp_dev, &isp_dev->tables.lut, offset,
+				     SUN6I_ISP_FE_CTRL_LENS_UPDATE,
+				     lsc->table_g, sizeof(lsc->table_g));
+	offset += sizeof(lsc->table_g);
+
+	sun6i_isp_params_table_write(isp_dev, &isp_dev->tables.lut, offset,
+				     SUN6I_ISP_FE_CTRL_LENS_UPDATE,
+				     lsc->table_b, sizeof(lsc->table_b));
+}
+
+static void
 sun6i_isp_params_configure_cnr(struct sun6i_isp_device *isp_dev,
 			       const struct sun6i_isp_params_config *config)
 {
@@ -331,6 +360,9 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 	if (modules & SUN6I_ISP_MODULE_GAMMA)
 		sun6i_isp_params_configure_gamma(isp_dev, config);
 
+	if (modules & SUN6I_ISP_MODULE_LSC)
+		sun6i_isp_params_configure_lsc(isp_dev, config);
+
 	if (modules & SUN6I_ISP_MODULE_RGB2RGB)
 		sun6i_isp_params_configure_rgb2rgb(isp_dev, config);
 
@@ -355,6 +387,9 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 
 	if (modules & SUN6I_ISP_MODULE_SHARP)
 		value |= SUN6I_ISP_MODULE_EN_SAP;
+
+	if (modules & SUN6I_ISP_MODULE_LSC)
+		value |= SUN6I_ISP_MODULE_EN_LSC;
 
 	if (modules & SUN6I_ISP_MODULE_RGB2RGB)
 		value |= SUN6I_ISP_MODULE_EN_RGB2RGB;

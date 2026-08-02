@@ -15,6 +15,7 @@
 #include "sun6i_isp_capture.h"
 #include "sun6i_isp_params.h"
 #include "sun6i_isp_proc.h"
+#include "sun6i_isp_stats.h"
 
 #define SUN6I_ISP_NAME			"sun6i-isp"
 #define SUN6I_ISP_DESCRIPTION		"Allwinner A31 ISP Device"
@@ -72,6 +73,7 @@ struct sun6i_isp_device {
 	struct sun6i_isp_proc		proc;
 	struct sun6i_isp_capture	captures[SUN6I_ISP_CAPTURE_COUNT];
 	struct sun6i_isp_params		params;
+	struct sun6i_isp_stats		stats;
 
 	struct regmap			*regmap;
 	struct clk			*clock_mod;

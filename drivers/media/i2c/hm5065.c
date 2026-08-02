@@ -928,8 +928,8 @@ static int hm5065_set_power_line_frequency(struct hm5065_dev *sensor, s32 val)
 		if (ret)
 			return ret;
 
-		ret = hm5065_write16(sensor, HM5065_REG_FD_MAX_NUMBER_ATTEMP,
-				     100);
+		ret = hm5065_write(sensor, HM5065_REG_FD_MAX_NUMBER_ATTEMP,
+				   100);
 		if (ret)
 			return ret;
 

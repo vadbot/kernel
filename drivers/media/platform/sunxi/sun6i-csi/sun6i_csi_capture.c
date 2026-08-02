@@ -949,8 +949,11 @@ static int sun6i_csi_capture_link_validate(struct media_link *link)
 
 	sun6i_csi_capture_format(csi_dev, &pixelformat, &capture_field);
 	capture_format = sun6i_csi_capture_format_find(pixelformat);
-	if (WARN_ON(!capture_format))
+	if (!capture_format) {
+		v4l2_err(v4l2_dev, "unsupported capture format %p4cc\n",
+			 &pixelformat);
 		return -EINVAL;
+	}
 
 	ret = v4l2_subdev_call_state_active(&csi_dev->bridge.subdev, pad,
 					    get_fmt, &fmt);
@@ -958,8 +961,11 @@ static int sun6i_csi_capture_link_validate(struct media_link *link)
 		return ret;
 
 	bridge_format = sun6i_csi_bridge_format_find(fmt.format.code);
-	if (WARN_ON(!bridge_format))
+	if (!bridge_format) {
+		v4l2_err(v4l2_dev, "unsupported bridge format 0x%04x\n",
+			 fmt.format.code);
 		return -EINVAL;
+	}
 
 	/* No cropping/scaling is supported. */
 	if (capture_width != fmt.format.width ||

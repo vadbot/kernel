@@ -444,7 +444,11 @@ struct hm5065_pixfmt {
 	u8 fmt_setup;
 };
 
-//XXX: identify colrorspace correctly, see datasheet page 40
+/*
+ * The output pipe is JFIF based - the custom-order YCbCr formats span
+ * the full [1:254] range with Rec. 601 encoding, and the RGB formats
+ * are full range too.
+ */
 static const struct hm5065_pixfmt hm5065_formats[] = {
 	{
 		.code              = MEDIA_BUS_FMT_UYVY8_2X8,
@@ -1640,8 +1644,8 @@ static int hm5065_set_fmt(struct v4l2_subdev *sd,
 	mf->code = pixfmt->code;
 	mf->colorspace = pixfmt->colorspace;
 	mf->xfer_func = V4L2_XFER_FUNC_DEFAULT;
-	mf->ycbcr_enc = V4L2_YCBCR_ENC_DEFAULT;
-	mf->quantization = V4L2_QUANTIZATION_DEFAULT;
+	mf->ycbcr_enc = V4L2_YCBCR_ENC_601;
+	mf->quantization = V4L2_QUANTIZATION_FULL_RANGE;
 	mf->field = V4L2_FIELD_NONE;
 
 	mf->width = clamp(mf->width, HM5065_CAPTURE_WIDTH_MIN,

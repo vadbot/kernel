@@ -517,6 +517,13 @@ static void sun6i_isp_remove(struct platform_device *platform_dev)
  * - sun8i-v3s-isp: based on sun8i-a83t-isp with a new disc module;
  */
 
+static const struct sun6i_isp_variant sun8i_a83t_isp_variant = {
+	.table_load_save_size	= 0x1000,
+	.table_lut_size		= 0x800,
+	.table_drc_size		= 0x200,
+	.table_stats_size	= 0x2100,
+};
+
 static const struct sun6i_isp_variant sun8i_v3s_isp_variant = {
 	.table_load_save_size	= 0x1000,
 	.table_lut_size		= 0xe00,
@@ -525,6 +532,10 @@ static const struct sun6i_isp_variant sun8i_v3s_isp_variant = {
 };
 
 static const struct of_device_id sun6i_isp_of_match[] = {
+	{
+		.compatible	= "allwinner,sun8i-a83t-isp",
+		.data		= &sun8i_a83t_isp_variant,
+	},
 	{
 		.compatible	= "allwinner,sun8i-v3s-isp",
 		.data		= &sun8i_v3s_isp_variant,

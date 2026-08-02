@@ -16,6 +16,7 @@
 #define SUN6I_ISP_MODULE_CNR			(1U << 3)
 #define SUN6I_ISP_MODULE_CONTRAST		(1U << 4)
 #define SUN6I_ISP_MODULE_SATURATION		(1U << 5)
+#define SUN6I_ISP_MODULE_SHARP			(1U << 6)
 
 struct sun6i_isp_params_config_bayer {
 	__u16	offset_r;
@@ -69,6 +70,13 @@ struct sun6i_isp_params_config_saturation {
 	__u16	gain;
 };
 
+struct sun6i_isp_params_config_sharp {
+	__u16	level;
+
+	__u8	min;
+	__u8	max;
+};
+
 struct sun6i_isp_params_config {
 	__u32					modules_used;
 
@@ -78,6 +86,7 @@ struct sun6i_isp_params_config {
 	struct sun6i_isp_params_config_cnr	cnr;
 	struct sun6i_isp_params_config_contrast	contrast;
 	struct sun6i_isp_params_config_saturation	saturation;
+	struct sun6i_isp_params_config_sharp	sharp;
 };
 
 #endif /* _UAPI_SUN6I_ISP_CONFIG_H */

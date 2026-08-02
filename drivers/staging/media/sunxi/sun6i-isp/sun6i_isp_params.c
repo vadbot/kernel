@@ -13,6 +13,7 @@
 
 #include "sun6i_isp.h"
 #include "sun6i_isp_params.h"
+#include "sun6i_isp_proc.h"
 #include "sun6i_isp_reg.h"
 #include "uapi/sun6i-isp-config.h"
 
@@ -150,19 +151,25 @@ static void
 sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 				   const struct sun6i_isp_params_config *config)
 {
+	bool bayer = sun6i_isp_proc_bayer(isp_dev);
 	u32 value;
 
-	if (config->modules_used & SUN6I_ISP_MODULE_BDNF)
+	/*
+	 * The bayer domain modules sit before the demosaic and have nothing
+	 * to act on when the input is already YUV, so leave them alone.
+	 */
+
+	if (bayer && (config->modules_used & SUN6I_ISP_MODULE_BDNF))
 		sun6i_isp_params_configure_bdnf(isp_dev, config);
 
-	if (config->modules_used & SUN6I_ISP_MODULE_BAYER)
+	if (bayer && (config->modules_used & SUN6I_ISP_MODULE_BAYER))
 		sun6i_isp_params_configure_bayer(isp_dev, config);
 
 	value = sun6i_isp_load_read(isp_dev, SUN6I_ISP_MODULE_EN_REG);
 	/* Clear all modules but keep input configuration. */
 	value &= SUN6I_ISP_MODULE_EN_SRC0 | SUN6I_ISP_MODULE_EN_SRC1;
 
-	if (config->modules_used & SUN6I_ISP_MODULE_BDNF)
+	if (bayer && (config->modules_used & SUN6I_ISP_MODULE_BDNF))
 		value |= SUN6I_ISP_MODULE_EN_BDNF;
 
 	/* Bayer stage is always enabled. */

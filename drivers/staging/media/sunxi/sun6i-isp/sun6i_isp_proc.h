@@ -57,6 +57,7 @@ void sun6i_isp_proc_dimensions(struct sun6i_isp_device *isp_dev,
 /* Format */
 
 const struct sun6i_isp_proc_format *sun6i_isp_proc_format_find(u32 mbus_code);
+bool sun6i_isp_proc_bayer(struct sun6i_isp_device *isp_dev);
 
 /* Proc */
 

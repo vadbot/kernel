@@ -75,6 +75,31 @@ const struct sun6i_isp_proc_format *sun6i_isp_proc_format_find(u32 mbus_code)
 	return NULL;
 }
 
+static bool
+sun6i_isp_proc_format_bayer(const struct sun6i_isp_proc_format *format)
+{
+	switch (format->input_format) {
+	case SUN6I_ISP_INPUT_FMT_RAW_BGGR:
+	case SUN6I_ISP_INPUT_FMT_RAW_RGGB:
+	case SUN6I_ISP_INPUT_FMT_RAW_GBRG:
+	case SUN6I_ISP_INPUT_FMT_RAW_GRBG:
+		return true;
+	default:
+		return false;
+	}
+}
+
+bool sun6i_isp_proc_bayer(struct sun6i_isp_device *isp_dev)
+{
+	const struct sun6i_isp_proc_format *format;
+
+	format = sun6i_isp_proc_format_find(isp_dev->proc.mbus_format.code);
+	if (WARN_ON(!format))
+		return false;
+
+	return sun6i_isp_proc_format_bayer(format);
+}
+
 /* Processor */
 
 static void sun6i_isp_proc_irq_enable(struct sun6i_isp_device *isp_dev)

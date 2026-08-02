@@ -1228,8 +1228,12 @@ static int hm5065_init_controls(struct hm5065_dev *sensor)
 					  V4L2_CID_DIGITAL_GAIN,
 					  1000, 4000, 1, 1000);
 
+	/*
+	 * The gain coding is non-linear: each 0x10 step adds 0.56-2.5 dB
+	 * up to 0xe0, continuing in steps of 4 up to 0xf0 = 24.1 dB (x16).
+	 */
 	ctrls->a_gain = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_ANALOGUE_GAIN,
-					  0, 0xf4, 1, 0);
+					  0, 0xf0, 1, 0);
 
 	ctrls->metering =
 		v4l2_ctrl_new_std_menu(hdl, ops, V4L2_CID_EXPOSURE_METERING,

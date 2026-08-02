@@ -4021,11 +4021,12 @@ static const struct v4l2_ctrl_ops ov5640_ctrl_ops = {
 };
 
 static const struct v4l2_ctrl_config ov5640_ctrl_focus_zone = {
+	.ops = &ov5640_ctrl_ops,
 	.id = V4L2_CID_OV5640_FOCUS_ZONE,
 	.name = "Focus Zone",
 	.type = V4L2_CTRL_TYPE_INTEGER,
 	.min = 0,
-	.max = 0xffffff,
+	.max = 0x7fffffff,
 	.step = 1,
 	.def = 0,
 };

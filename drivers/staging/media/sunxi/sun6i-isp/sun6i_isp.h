@@ -38,6 +38,20 @@ struct sun6i_isp_table {
 	unsigned int	size;
 };
 
+/*
+ * The LUT and DRC buffers are each a concatenation of fixed-size
+ * sub-tables. Both supported variants place them identically; the V3s
+ * just has further tables after these, for modules it alone has.
+ */
+
+#define SUN6I_ISP_TABLE_LENS_OFFSET	0x0
+#define SUN6I_ISP_TABLE_LENS_SIZE	0x600
+#define SUN6I_ISP_TABLE_GAMMA_OFFSET	0x600
+#define SUN6I_ISP_TABLE_GAMMA_SIZE	0x200
+
+#define SUN6I_ISP_TABLE_DRC_OFFSET	0x0
+#define SUN6I_ISP_TABLE_DRC_SIZE	0x200
+
 struct sun6i_isp_tables {
 	struct sun6i_isp_table	load;
 	struct sun6i_isp_table	save;

@@ -58,6 +58,7 @@ static void sun6i_isp_state_ready(struct sun6i_isp_device *isp_dev)
 
 	regmap_read(regmap, SUN6I_ISP_FE_CTRL_REG, &value);
 	value |= SUN6I_ISP_FE_CTRL_PARA_READY;
+	value |= sun6i_isp_params_table_update_take(isp_dev);
 	regmap_write(regmap, SUN6I_ISP_FE_CTRL_REG, value);
 }
 

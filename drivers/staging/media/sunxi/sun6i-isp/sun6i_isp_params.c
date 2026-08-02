@@ -191,6 +191,36 @@ sun6i_isp_params_configure_rgb2rgb(struct sun6i_isp_device *isp_dev,
 			     SUN6I_ISP_RGB2RGB_OFFSET_B(rgb2rgb->offset[2]));
 }
 
+/*
+ * Copy a sub-table into one of the DMA table buffers and note the
+ * FE_CTRL bit that tells the hardware to reload it. The bit is only
+ * applied at the next parameter sync point, so that a table swapped in
+ * mid-stream takes effect together with the rest of the configuration.
+ */
+static void sun6i_isp_params_table_write(struct sun6i_isp_device *isp_dev,
+					 struct sun6i_isp_table *table,
+					 unsigned int offset, u32 update,
+					 const void *data, unsigned int size)
+{
+	if (WARN_ON(offset + size > table->size))
+		return;
+
+	memcpy(table->data + offset, data, size);
+
+	isp_dev->params.state.table_update |= update;
+}
+
+static void
+sun6i_isp_params_configure_gamma(struct sun6i_isp_device *isp_dev,
+				 const struct sun6i_isp_params_config *config)
+{
+	sun6i_isp_params_table_write(isp_dev, &isp_dev->tables.lut,
+				     SUN6I_ISP_TABLE_GAMMA_OFFSET,
+				     SUN6I_ISP_FE_CTRL_GAMMA_UPDATE,
+				     config->gamma.table,
+				     sizeof(config->gamma.table));
+}
+
 static void
 sun6i_isp_params_configure_cnr(struct sun6i_isp_device *isp_dev,
 			       const struct sun6i_isp_params_config *config)
@@ -298,6 +328,9 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 	if (modules & SUN6I_ISP_MODULE_SHARP)
 		sun6i_isp_params_configure_sharp(isp_dev, config);
 
+	if (modules & SUN6I_ISP_MODULE_GAMMA)
+		sun6i_isp_params_configure_gamma(isp_dev, config);
+
 	if (modules & SUN6I_ISP_MODULE_RGB2RGB)
 		sun6i_isp_params_configure_rgb2rgb(isp_dev, config);
 
@@ -329,6 +362,22 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 	/* Bayer stage is always enabled. */
 
 	sun6i_isp_load_write(isp_dev, SUN6I_ISP_MODULE_EN_REG, value);
+}
+
+u32 sun6i_isp_params_table_update_take(struct sun6i_isp_device *isp_dev)
+{
+	struct sun6i_isp_params_state *state = &isp_dev->params.state;
+	unsigned long flags;
+	u32 update;
+
+	spin_lock_irqsave(&state->lock, flags);
+
+	update = state->table_update;
+	state->table_update = 0;
+
+	spin_unlock_irqrestore(&state->lock, flags);
+
+	return update;
 }
 
 void sun6i_isp_params_configure(struct sun6i_isp_device *isp_dev)

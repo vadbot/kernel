@@ -190,8 +190,15 @@ static void sun6i_isp_proc_enable(struct sun6i_isp_device *isp_dev,
 	regmap_write(regmap, SUN6I_ISP_FE_CFG_REG,
 		     SUN6I_ISP_FE_CFG_EN | SUN6I_ISP_FE_CFG_SRC0_MODE(mode));
 
+	/*
+	 * This is a full write rather than a read-modify-write, so it has to
+	 * carry any table reloads the parameters left pending: nothing else
+	 * touches FE_CTRL between here and the first frame.
+	 */
+
 	regmap_write(regmap, SUN6I_ISP_FE_CTRL_REG,
-		     SUN6I_ISP_FE_CTRL_VCAP_EN | SUN6I_ISP_FE_CTRL_PARA_READY);
+		     SUN6I_ISP_FE_CTRL_VCAP_EN | SUN6I_ISP_FE_CTRL_PARA_READY |
+		     sun6i_isp_params_table_update_take(isp_dev));
 }
 
 static void sun6i_isp_proc_disable(struct sun6i_isp_device *isp_dev)

@@ -1928,13 +1928,14 @@ static int hm5065_set_power(struct hm5065_dev *sensor, bool on)
 		if (ret)
 			return ret;
 
-		ret = clk_prepare_enable(sensor->xclk);
+		/* pick the rate before the clock starts, not while it runs */
+		ret = clk_set_rate(sensor->xclk, 24000000);
 		if (ret)
 			goto power_off;
 
-		ret = clk_set_rate(sensor->xclk, 24000000);
+		ret = clk_prepare_enable(sensor->xclk);
 		if (ret)
-			goto xclk_off;
+			goto power_off;
 
 		usleep_range(1000, 2000);
 		hm5065_chip_enable(sensor, false);
@@ -2134,14 +2135,27 @@ static int hm5065_probe(struct i2c_client *client)
 
 	sensor->enable_gpio = devm_gpiod_get_optional(dev, "enable",
 							  GPIOD_OUT_LOW);
+	if (IS_ERR(sensor->enable_gpio)) {
+		dev_err(dev, "failed to get enable gpio\n");
+		return PTR_ERR(sensor->enable_gpio);
+	}
+
 	sensor->reset_gpio = devm_gpiod_get_optional(dev, "reset",
 						     GPIOD_OUT_HIGH);
+	if (IS_ERR(sensor->reset_gpio)) {
+		dev_err(dev, "failed to get reset gpio\n");
+		return PTR_ERR(sensor->reset_gpio);
+	}
 
 	if (!sensor->enable_gpio && !sensor->reset_gpio) {
 		dev_err(dev,
 			"either chip enable or reset pin must be configured\n");
-		return ret;
+		return -EINVAL;
 	}
+
+	ret = hm5065_get_regulators(sensor);
+	if (ret)
+		return ret;
 
 	v4l2_i2c_subdev_init(&sensor->sd, client, &hm5065_subdev_ops);
 
@@ -2149,10 +2163,6 @@ static int hm5065_probe(struct i2c_client *client)
 	sensor->pad.flags = MEDIA_PAD_FL_SOURCE;
 	sensor->sd.entity.function = MEDIA_ENT_F_CAM_SENSOR;
 	ret = media_entity_pads_init(&sensor->sd.entity, 1, &sensor->pad);
-	if (ret)
-		return ret;
-
-	ret = hm5065_get_regulators(sensor);
 	if (ret)
 		return ret;
 
@@ -2182,9 +2192,10 @@ static void hm5065_remove(struct i2c_client *client)
 	struct hm5065_dev *sensor = to_hm5065_dev(sd);
 
 	v4l2_async_unregister_subdev(&sensor->sd);
-	mutex_destroy(&sensor->lock);
 	media_entity_cleanup(&sensor->sd.entity);
+	/* the handler locks sensor->lock, so it goes before the destroy */
 	v4l2_ctrl_handler_free(&sensor->ctrls.handler);
+	mutex_destroy(&sensor->lock);
 }
 
 static const struct i2c_device_id hm5065_id[] = {

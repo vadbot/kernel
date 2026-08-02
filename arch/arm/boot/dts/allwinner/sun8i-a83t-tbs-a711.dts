@@ -196,7 +196,9 @@
 		simple-audio-card,routing =
 				"Headphone Jack", "HP",
 				"Internal Speaker", "Speaker Amp OUTL",
+				"Internal Speaker", "Speaker Amp OUTR",
 				"Speaker Amp INL", "SPKOUTL",
+				"Speaker Amp INR", "SPKOUTL",
 				"Left DAC", "DACL",
 				"Right DAC", "DACR",
 				"ADCL", "Left ADC",

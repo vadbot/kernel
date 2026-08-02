@@ -329,6 +329,16 @@ sun6i_isp_proc_mbus_format_prepare(struct v4l2_mbus_framefmt *mbus_format)
 	mbus_format->xfer_func = V4L2_XFER_FUNC_DEFAULT;
 }
 
+static void
+sun6i_isp_proc_mbus_format_default(struct v4l2_mbus_framefmt *mbus_format)
+{
+	mbus_format->code = sun6i_isp_proc_formats[0].mbus_code;
+	mbus_format->width = 1280;
+	mbus_format->height = 720;
+
+	sun6i_isp_proc_mbus_format_prepare(mbus_format);
+}
+
 static int sun6i_isp_proc_init_state(struct v4l2_subdev *subdev,
 				     struct v4l2_subdev_state *state)
 {
@@ -340,11 +350,7 @@ static int sun6i_isp_proc_init_state(struct v4l2_subdev *subdev,
 
 	mutex_lock(lock);
 
-	mbus_format->code = sun6i_isp_proc_formats[0].mbus_code;
-	mbus_format->width = 1280;
-	mbus_format->height = 720;
-
-	sun6i_isp_proc_mbus_format_prepare(mbus_format);
+	sun6i_isp_proc_mbus_format_default(mbus_format);
 
 	mutex_unlock(lock);
 
@@ -573,6 +579,15 @@ int sun6i_isp_proc_setup(struct sun6i_isp_device *isp_dev)
 	int ret;
 
 	mutex_init(&proc->lock);
+
+	/*
+	 * The active format is only ever assigned by set_fmt, so without
+	 * this everything reading it back -- the optical black geometry, the
+	 * input format, the bound on the capture size -- would see zeroes
+	 * until userspace configured the subdev.
+	 */
+
+	sun6i_isp_proc_mbus_format_default(&proc->mbus_format);
 
 	/* V4L2 Subdev */
 

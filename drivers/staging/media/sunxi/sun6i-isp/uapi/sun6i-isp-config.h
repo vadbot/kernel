@@ -18,6 +18,7 @@
 #define SUN6I_ISP_MODULE_SATURATION		(1U << 5)
 #define SUN6I_ISP_MODULE_SHARP			(1U << 6)
 #define SUN6I_ISP_MODULE_RGB2RGB		(1U << 7)
+#define SUN6I_ISP_MODULE_GAMMA			(1U << 8)
 
 struct sun6i_isp_params_config_bayer {
 	__u16	offset_r;
@@ -84,6 +85,11 @@ struct sun6i_isp_params_config_rgb2rgb {
 	__u16	offset[3];
 };
 
+/* Gamma curve, one 16-bit entry per input level. */
+struct sun6i_isp_params_config_gamma {
+	__u16	table[256];
+};
+
 struct sun6i_isp_params_config {
 	__u32					modules_used;
 
@@ -95,6 +101,7 @@ struct sun6i_isp_params_config {
 	struct sun6i_isp_params_config_saturation	saturation;
 	struct sun6i_isp_params_config_sharp	sharp;
 	struct sun6i_isp_params_config_rgb2rgb	rgb2rgb;
+	struct sun6i_isp_params_config_gamma	gamma;
 };
 
 #endif /* _UAPI_SUN6I_ISP_CONFIG_H */

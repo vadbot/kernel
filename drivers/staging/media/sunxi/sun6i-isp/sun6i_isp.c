@@ -155,6 +155,7 @@ static void sun6i_isp_table_cleanup(struct sun6i_isp_device *isp_dev,
 
 void sun6i_isp_tables_configure(struct sun6i_isp_device *isp_dev)
 {
+	struct sun6i_isp_tables *tables = &isp_dev->tables;
 	struct regmap *regmap = isp_dev->regmap;
 
 	regmap_write(regmap, SUN6I_ISP_REG_LOAD_ADDR_REG,
@@ -170,13 +171,14 @@ void sun6i_isp_tables_configure(struct sun6i_isp_device *isp_dev)
 		     SUN6I_ISP_ADDR_VALUE(isp_dev->tables.drc.address));
 
 	regmap_write(regmap, SUN6I_ISP_STATS_ADDR_REG,
-		     SUN6I_ISP_ADDR_VALUE(isp_dev->tables.stats.address));
+		     SUN6I_ISP_ADDR_VALUE(tables->stats[tables->stats_index].address));
 }
 
 static int sun6i_isp_tables_setup(struct sun6i_isp_device *isp_dev,
 				  const struct sun6i_isp_variant *variant)
 {
 	struct sun6i_isp_tables *tables = &isp_dev->tables;
+	unsigned int i;
 	int ret;
 
 	tables->load.size = variant->table_load_save_size;
@@ -199,10 +201,15 @@ static int sun6i_isp_tables_setup(struct sun6i_isp_device *isp_dev,
 	if (ret)
 		return ret;
 
-	tables->stats.size = variant->table_stats_size;
-	ret = sun6i_isp_table_setup(isp_dev, &tables->stats);
-	if (ret)
-		return ret;
+	for (i = 0; i < ARRAY_SIZE(tables->stats); i++) {
+		tables->stats[i].size = variant->table_stats_size;
+		ret = sun6i_isp_table_setup(isp_dev, &tables->stats[i]);
+		if (ret)
+			return ret;
+	}
+
+	tables->stats_index = 0;
+	tables->stats_done = -1;
 
 	return 0;
 }
@@ -210,8 +217,10 @@ static int sun6i_isp_tables_setup(struct sun6i_isp_device *isp_dev,
 static void sun6i_isp_tables_cleanup(struct sun6i_isp_device *isp_dev)
 {
 	struct sun6i_isp_tables *tables = &isp_dev->tables;
+	unsigned int i;
 
-	sun6i_isp_table_cleanup(isp_dev, &tables->stats);
+	for (i = 0; i < ARRAY_SIZE(tables->stats); i++)
+		sun6i_isp_table_cleanup(isp_dev, &tables->stats[i]);
 	sun6i_isp_table_cleanup(isp_dev, &tables->drc);
 	sun6i_isp_table_cleanup(isp_dev, &tables->lut);
 	sun6i_isp_table_cleanup(isp_dev, &tables->save);
@@ -283,8 +292,11 @@ static void sun6i_isp_v4l2_cleanup(struct sun6i_isp_device *isp_dev)
 static irqreturn_t sun6i_isp_interrupt(int irq, void *private)
 {
 	struct sun6i_isp_device *isp_dev = private;
+	struct sun6i_isp_tables *tables = &isp_dev->tables;
 	struct regmap *regmap = isp_dev->regmap;
 	u32 status = 0, enable = 0;
+	bool thread = false;
+	dma_addr_t address;
 
 	regmap_read(regmap, SUN6I_ISP_FE_INT_STA_REG, &status);
 	regmap_read(regmap, SUN6I_ISP_FE_INT_EN_REG, &enable);
@@ -307,7 +319,21 @@ static irqreturn_t sun6i_isp_interrupt(int irq, void *private)
 
 	if (status & SUN6I_ISP_FE_INT_STA_FINISH) {
 		sun6i_isp_capture_finish(isp_dev);
-		sun6i_isp_stats_finish(isp_dev);
+
+		/*
+		 * Hand the buffer the hardware has just finished to the
+		 * thread and point the hardware at the other one, so the
+		 * copy out is not racing the next frame being written.
+		 */
+
+		tables->stats_done = tables->stats_index;
+		tables->stats_index ^= 1;
+
+		address = tables->stats[tables->stats_index].address;
+		regmap_write(regmap, SUN6I_ISP_STATS_ADDR_REG,
+			     SUN6I_ISP_ADDR_VALUE(address));
+
+		thread = true;
 	}
 
 	if (status & SUN6I_ISP_FE_INT_STA_PARA_LOAD) {
@@ -317,6 +343,31 @@ static irqreturn_t sun6i_isp_interrupt(int irq, void *private)
 
 complete:
 	regmap_write(regmap, SUN6I_ISP_FE_INT_STA_REG, status);
+
+	return thread ? IRQ_WAKE_THREAD : IRQ_HANDLED;
+}
+
+/*
+ * The statistics copy is several kilobytes, which is more than belongs in
+ * the hard handler -- especially here, where the line is shared with the
+ * CSI on some variants.
+ *
+ * The line is not requested one-shot, so it is left unmasked for the
+ * other user while this runs. The hard handler has already acked, and
+ * has already swapped the hardware onto the other buffer, so a frame
+ * arriving before this gets scheduled costs at worst one dropped set of
+ * statistics rather than a torn one.
+ */
+static irqreturn_t sun6i_isp_interrupt_thread(int irq, void *private)
+{
+	struct sun6i_isp_device *isp_dev = private;
+	struct sun6i_isp_tables *tables = &isp_dev->tables;
+	int done = READ_ONCE(tables->stats_done);
+
+	if (done < 0)
+		return IRQ_HANDLED;
+
+	sun6i_isp_stats_finish(isp_dev, tables->stats[done].data);
 
 	return IRQ_HANDLED;
 }
@@ -436,7 +487,8 @@ static int sun6i_isp_resources_setup(struct sun6i_isp_device *isp_dev,
 		goto error_clock_rate_exclusive;
 	}
 
-	ret = devm_request_irq(dev, irq, sun6i_isp_interrupt, IRQF_SHARED,
+	ret = devm_request_threaded_irq(dev, irq, sun6i_isp_interrupt,
+					sun6i_isp_interrupt_thread, IRQF_SHARED,
 			       SUN6I_ISP_NAME, isp_dev);
 	if (ret) {
 		dev_err(dev, "failed to request interrupt\n");

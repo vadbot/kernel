@@ -33,7 +33,8 @@ struct sun6i_isp_stats {
 
 /* Stats */
 
-void sun6i_isp_stats_finish(struct sun6i_isp_device *isp_dev);
+void sun6i_isp_stats_finish(struct sun6i_isp_device *isp_dev,
+			    const void *base);
 
 int sun6i_isp_stats_setup(struct sun6i_isp_device *isp_dev);
 void sun6i_isp_stats_cleanup(struct sun6i_isp_device *isp_dev);

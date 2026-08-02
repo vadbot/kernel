@@ -63,7 +63,7 @@ static void sun6i_isp_params_configure_ob(struct sun6i_isp_device *isp_dev)
 			     SUN6I_ISP_OB_SRC0_VALID_START_VERT(0));
 }
 
-static void sun6i_isp_params_configure_ae(struct sun6i_isp_device *isp_dev)
+static void sun6i_isp_params_configure_ae_default(struct sun6i_isp_device *isp_dev)
 {
 	/* These are default values that need to be set to get an output. */
 
@@ -262,6 +262,71 @@ sun6i_isp_params_configure_drc(struct sun6i_isp_device *isp_dev,
 }
 
 static void
+sun6i_isp_params_configure_ae(struct sun6i_isp_device *isp_dev,
+			      const struct sun6i_isp_params_config *config)
+{
+	const struct sun6i_isp_params_config_ae *ae = &config->ae;
+	const struct sun6i_isp_params_config_h3a_window *win = &ae->window;
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_AE_CFG_REG,
+			     SUN6I_ISP_AE_CFG_LOW_BRI_TH(ae->low_brightness_threshold) |
+			     SUN6I_ISP_AE_CFG_HORZ_NUM(win->horz_num) |
+			     SUN6I_ISP_AE_CFG_HIGH_BRI_TH(ae->high_brightness_threshold) |
+			     SUN6I_ISP_AE_CFG_VERT_NUM(win->vert_num));
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_AE_SIZE_REG,
+			     SUN6I_ISP_AE_SIZE_WIDTH(SUN6I_ISP_H3A_SIZE(win->width)) |
+			     SUN6I_ISP_AE_SIZE_HEIGHT(SUN6I_ISP_H3A_SIZE(win->height)));
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_AE_POS_REG,
+			     SUN6I_ISP_AE_POS_HORZ_START(SUN6I_ISP_H3A_POS(win->horz_start)) |
+			     SUN6I_ISP_AE_POS_VERT_START(SUN6I_ISP_H3A_POS(win->vert_start)));
+}
+
+static void
+sun6i_isp_params_configure_af(struct sun6i_isp_device *isp_dev,
+			      const struct sun6i_isp_params_config *config)
+{
+	const struct sun6i_isp_params_config_h3a_window *win = &config->af.window;
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_AF_CFG_REG,
+			     SUN6I_ISP_AF_CFG_HORZ_NUM(win->horz_num) |
+			     SUN6I_ISP_AF_CFG_VERT_NUM(win->vert_num));
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_AF_SIZE_REG,
+			     SUN6I_ISP_AF_SIZE_WIDTH(SUN6I_ISP_H3A_SIZE(win->width)) |
+			     SUN6I_ISP_AF_SIZE_HEIGHT(SUN6I_ISP_H3A_SIZE(win->height)));
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_AF_START_REG,
+			     SUN6I_ISP_AF_START_HORZ(SUN6I_ISP_H3A_POS(win->horz_start)) |
+			     SUN6I_ISP_AF_START_VERT(SUN6I_ISP_H3A_POS(win->vert_start)));
+}
+
+static void
+sun6i_isp_params_configure_hist(struct sun6i_isp_device *isp_dev,
+				const struct sun6i_isp_params_config *config)
+{
+	const struct sun6i_isp_params_config_h3a_window *win =
+		&config->hist.window;
+	u32 value;
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_HIST_SIZE_REG,
+			     SUN6I_ISP_HIST_SIZE_WIDTH(SUN6I_ISP_H3A_SIZE(win->width)) |
+			     SUN6I_ISP_HIST_SIZE_HEIGHT(SUN6I_ISP_H3A_SIZE(win->height)));
+
+	/* Note the swapped halves compared to the other windows. */
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_HIST_POS_REG,
+			     SUN6I_ISP_HIST_POS_HORZ(SUN6I_ISP_H3A_POS(win->horz_start)) |
+			     SUN6I_ISP_HIST_POS_VERT(SUN6I_ISP_H3A_POS(win->vert_start)));
+
+	value = sun6i_isp_load_read(isp_dev, SUN6I_ISP_MODE_REG);
+	value &= ~SUN6I_ISP_MODE_HIST(3);
+	value |= SUN6I_ISP_MODE_HIST(config->hist.mode);
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_MODE_REG, value);
+}
+
+static void
 sun6i_isp_params_configure_cnr(struct sun6i_isp_device *isp_dev,
 			       const struct sun6i_isp_params_config *config)
 {
@@ -287,7 +352,7 @@ static void sun6i_isp_params_configure_wb(struct sun6i_isp_device *isp_dev)
 
 static void sun6i_isp_params_configure_base(struct sun6i_isp_device *isp_dev)
 {
-	sun6i_isp_params_configure_ae(isp_dev);
+	sun6i_isp_params_configure_ae_default(isp_dev);
 	sun6i_isp_params_configure_ob(isp_dev);
 	sun6i_isp_params_configure_wb(isp_dev);
 }
@@ -377,6 +442,15 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 	if (modules & SUN6I_ISP_MODULE_DRC)
 		sun6i_isp_params_configure_drc(isp_dev, config);
 
+	if (modules & SUN6I_ISP_MODULE_AE)
+		sun6i_isp_params_configure_ae(isp_dev, config);
+
+	if (modules & SUN6I_ISP_MODULE_AF)
+		sun6i_isp_params_configure_af(isp_dev, config);
+
+	if (modules & SUN6I_ISP_MODULE_HIST)
+		sun6i_isp_params_configure_hist(isp_dev, config);
+
 	if (modules & SUN6I_ISP_MODULE_RGB2RGB)
 		sun6i_isp_params_configure_rgb2rgb(isp_dev, config);
 
@@ -413,6 +487,15 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 
 	if (modules & SUN6I_ISP_MODULE_DRC)
 		value |= SUN6I_ISP_MODULE_EN_RGB_DRC;
+
+	if (modules & SUN6I_ISP_MODULE_AE)
+		value |= SUN6I_ISP_MODULE_EN_AE;
+
+	if (modules & SUN6I_ISP_MODULE_AF)
+		value |= SUN6I_ISP_MODULE_EN_AF;
+
+	if (modules & SUN6I_ISP_MODULE_HIST)
+		value |= SUN6I_ISP_MODULE_EN_HIST;
 
 	if (modules & SUN6I_ISP_MODULE_RGB2RGB)
 		value |= SUN6I_ISP_MODULE_EN_RGB2RGB;

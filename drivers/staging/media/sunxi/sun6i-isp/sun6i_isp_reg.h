@@ -146,6 +146,40 @@
 #define SUN6I_ISP_AE_POS_HORZ_START(v)		((v) & GENMASK(10, 0))
 #define SUN6I_ISP_AE_POS_VERT_START(v)		(((v) << 16) & GENMASK(26, 16))
 
+/*
+ * The statistics windows all store their geometry the same odd way: a
+ * size is halved and then one less, a position is just halved. The
+ * histogram is the exception to the field order, putting its horizontal
+ * start in the upper half where the others put the vertical one.
+ */
+
+#define SUN6I_ISP_H3A_SIZE(v)			(((v) >> 1) - 1)
+#define SUN6I_ISP_H3A_POS(v)			((v) >> 1)
+
+/* AF */
+
+#define SUN6I_ISP_AF_CFG_REG			0x170
+#define SUN6I_ISP_AF_CFG_HORZ_NUM(v)		((v) & GENMASK(3, 0))
+#define SUN6I_ISP_AF_CFG_VERT_NUM(v)		(((v) << 8) & GENMASK(11, 8))
+
+#define SUN6I_ISP_AF_SIZE_REG			0x174
+#define SUN6I_ISP_AF_SIZE_WIDTH(v)		((v) & GENMASK(10, 0))
+#define SUN6I_ISP_AF_SIZE_HEIGHT(v)		(((v) << 16) & GENMASK(26, 16))
+
+#define SUN6I_ISP_AF_START_REG			0x178
+#define SUN6I_ISP_AF_START_HORZ(v)		((v) & GENMASK(10, 0))
+#define SUN6I_ISP_AF_START_VERT(v)		(((v) << 16) & GENMASK(26, 16))
+
+/* Histogram */
+
+#define SUN6I_ISP_HIST_SIZE_REG			0x110
+#define SUN6I_ISP_HIST_SIZE_WIDTH(v)		((v) & GENMASK(12, 0))
+#define SUN6I_ISP_HIST_SIZE_HEIGHT(v)		(((v) << 16) & GENMASK(28, 16))
+
+#define SUN6I_ISP_HIST_POS_REG			0x114
+#define SUN6I_ISP_HIST_POS_VERT(v)		((v) & GENMASK(11, 0))
+#define SUN6I_ISP_HIST_POS_HORZ(v)		(((v) << 16) & GENMASK(27, 16))
+
 /* OB */
 
 #define SUN6I_ISP_OB_SIZE_REG			0x78

@@ -21,6 +21,9 @@
 #define SUN6I_ISP_MODULE_GAMMA			(1U << 8)
 #define SUN6I_ISP_MODULE_LSC			(1U << 9)
 #define SUN6I_ISP_MODULE_DRC			(1U << 10)
+#define SUN6I_ISP_MODULE_AE			(1U << 11)
+#define SUN6I_ISP_MODULE_AF			(1U << 12)
+#define SUN6I_ISP_MODULE_HIST			(1U << 13)
 
 struct sun6i_isp_params_config_bayer {
 	__u16	offset_r;
@@ -111,6 +114,39 @@ struct sun6i_isp_params_config_drc {
 	__u16	table[256];
 };
 
+/*
+ * Window the statistics are gathered over, divided into a grid of zones
+ * for the ones that report per-zone. Sizes and positions are in pixels;
+ * the hardware wants them halved, which the driver does.
+ */
+struct sun6i_isp_params_config_h3a_window {
+	__u8	horz_num;
+	__u8	vert_num;
+
+	__u16	width;
+	__u16	height;
+	__u16	horz_start;
+	__u16	vert_start;
+};
+
+struct sun6i_isp_params_config_ae {
+	struct sun6i_isp_params_config_h3a_window	window;
+
+	__u16	low_brightness_threshold;
+	__u16	high_brightness_threshold;
+};
+
+struct sun6i_isp_params_config_af {
+	struct sun6i_isp_params_config_h3a_window	window;
+};
+
+/* No zone grid: the histogram covers its window as a whole. */
+struct sun6i_isp_params_config_hist {
+	struct sun6i_isp_params_config_h3a_window	window;
+
+	__u8	mode;
+};
+
 struct sun6i_isp_params_config {
 	__u32					modules_used;
 
@@ -125,6 +161,9 @@ struct sun6i_isp_params_config {
 	struct sun6i_isp_params_config_gamma	gamma;
 	struct sun6i_isp_params_config_lsc	lsc;
 	struct sun6i_isp_params_config_drc	drc;
+	struct sun6i_isp_params_config_ae	ae;
+	struct sun6i_isp_params_config_af	af;
+	struct sun6i_isp_params_config_hist	hist;
 };
 
 #endif /* _UAPI_SUN6I_ISP_CONFIG_H */

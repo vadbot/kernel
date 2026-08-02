@@ -170,6 +170,36 @@
 #define SUN6I_ISP_AF_START_HORZ(v)		((v) & GENMASK(10, 0))
 #define SUN6I_ISP_AF_START_VERT(v)		(((v) << 16) & GENMASK(26, 16))
 
+/* AWB */
+
+/*
+ * The saturation limit is programmed twice: the second one lands both in
+ * the upper half of the first register and in the low half of the
+ * second. The sum and difference thresholds that would use awb_cfg2 and
+ * awb_cfg3 have no setters on either supported variant -- both are bare
+ * returns -- so those two registers are left alone.
+ */
+
+#define SUN6I_ISP_AWB_CFG0_REG			0xf8
+#define SUN6I_ISP_AWB_CFG0_SATURATION0(v)	((v) & GENMASK(11, 0))
+#define SUN6I_ISP_AWB_CFG0_SATURATION1(v)	(((v) << 16) & GENMASK(27, 16))
+
+#define SUN6I_ISP_AWB_CFG1_REG			0xfc
+#define SUN6I_ISP_AWB_CFG1_SATURATION1(v)	((v) & GENMASK(11, 0))
+
+#define SUN6I_ISP_AWB_CFG4_REG			0x108
+#define SUN6I_ISP_AWB_CFG4_WIDTH(v)		((v) & GENMASK(8, 0))
+#define SUN6I_ISP_AWB_CFG4_HEIGHT(v)		(((v) << 16) & GENMASK(24, 16))
+
+#define SUN6I_ISP_AWB_CFG5_REG			0x10c
+#define SUN6I_ISP_AWB_CFG5_HORZ_START(v)	((v) & GENMASK(10, 0))
+#define SUN6I_ISP_AWB_CFG5_VERT_START(v)	(((v) << 16) & GENMASK(26, 16))
+
+/* AFS */
+
+#define SUN6I_ISP_AFS_CFG_REG			0x1b8
+#define SUN6I_ISP_AFS_CFG_ANTI_FLICKER(v)	((v) & GENMASK(5, 0))
+
 /* Histogram */
 
 #define SUN6I_ISP_HIST_SIZE_REG			0x110

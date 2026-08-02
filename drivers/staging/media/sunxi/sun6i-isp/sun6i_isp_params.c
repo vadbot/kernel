@@ -327,6 +327,37 @@ sun6i_isp_params_configure_hist(struct sun6i_isp_device *isp_dev,
 }
 
 static void
+sun6i_isp_params_configure_awb(struct sun6i_isp_device *isp_dev,
+			       const struct sun6i_isp_params_config *config)
+{
+	const struct sun6i_isp_params_config_awb *awb = &config->awb;
+	const struct sun6i_isp_params_config_h3a_window *win = &awb->window;
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_AWB_CFG0_REG,
+			     SUN6I_ISP_AWB_CFG0_SATURATION0(awb->saturation[0]) |
+			     SUN6I_ISP_AWB_CFG0_SATURATION1(awb->saturation[1]));
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_AWB_CFG1_REG,
+			     SUN6I_ISP_AWB_CFG1_SATURATION1(awb->saturation[1]));
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_AWB_CFG4_REG,
+			     SUN6I_ISP_AWB_CFG4_WIDTH(SUN6I_ISP_H3A_SIZE(win->width)) |
+			     SUN6I_ISP_AWB_CFG4_HEIGHT(SUN6I_ISP_H3A_SIZE(win->height)));
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_AWB_CFG5_REG,
+			     SUN6I_ISP_AWB_CFG5_HORZ_START(SUN6I_ISP_H3A_POS(win->horz_start)) |
+			     SUN6I_ISP_AWB_CFG5_VERT_START(SUN6I_ISP_H3A_POS(win->vert_start)));
+}
+
+static void
+sun6i_isp_params_configure_afs(struct sun6i_isp_device *isp_dev,
+			       const struct sun6i_isp_params_config *config)
+{
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_AFS_CFG_REG,
+			     SUN6I_ISP_AFS_CFG_ANTI_FLICKER(config->afs.anti_flicker));
+}
+
+static void
 sun6i_isp_params_configure_cnr(struct sun6i_isp_device *isp_dev,
 			       const struct sun6i_isp_params_config *config)
 {
@@ -451,6 +482,12 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 	if (modules & SUN6I_ISP_MODULE_HIST)
 		sun6i_isp_params_configure_hist(isp_dev, config);
 
+	if (modules & SUN6I_ISP_MODULE_AWB)
+		sun6i_isp_params_configure_awb(isp_dev, config);
+
+	if (modules & SUN6I_ISP_MODULE_AFS)
+		sun6i_isp_params_configure_afs(isp_dev, config);
+
 	if (modules & SUN6I_ISP_MODULE_RGB2RGB)
 		sun6i_isp_params_configure_rgb2rgb(isp_dev, config);
 
@@ -496,6 +533,12 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 
 	if (modules & SUN6I_ISP_MODULE_HIST)
 		value |= SUN6I_ISP_MODULE_EN_HIST;
+
+	if (modules & SUN6I_ISP_MODULE_AWB)
+		value |= SUN6I_ISP_MODULE_EN_AWB;
+
+	if (modules & SUN6I_ISP_MODULE_AFS)
+		value |= SUN6I_ISP_MODULE_EN_AFS;
 
 	if (modules & SUN6I_ISP_MODULE_RGB2RGB)
 		value |= SUN6I_ISP_MODULE_EN_RGB2RGB;

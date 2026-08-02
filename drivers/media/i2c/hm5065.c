@@ -1359,6 +1359,7 @@ static int hm5065_init_controls(struct hm5065_dev *sensor)
 	const struct v4l2_ctrl_ops *ops = &hm5065_ctrl_ops;
 	struct hm5065_ctrls *ctrls = &sensor->ctrls;
 	struct v4l2_ctrl_handler *hdl = &ctrls->handler;
+	struct v4l2_fwnode_device_properties props;
 	u8 wb_max = 0;
 	u64 wb_mask = 0;
 	unsigned int i;
@@ -1482,6 +1483,14 @@ static int hm5065_init_controls(struct hm5065_dev *sensor)
 			v4l2_ctrl_new_std(hdl, ops,
 					  V4L2_CID_TEST_PATTERN_RED + i,
 					  0, 1023, 1, 0);
+
+	ret = v4l2_fwnode_device_parse(&sensor->i2c_client->dev, &props);
+	if (ret)
+		goto free_ctrls;
+
+	ret = v4l2_ctrl_new_fwnode_properties(hdl, ops, &props);
+	if (ret)
+		goto free_ctrls;
 
 	if (hdl->error) {
 		ret = hdl->error;

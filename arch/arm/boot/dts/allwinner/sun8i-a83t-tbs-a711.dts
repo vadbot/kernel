@@ -445,6 +445,20 @@
 	status = "okay";
 };
 
+/*
+ * The SoC has a dedicated VCC-PD input, all the other banks are powered
+ * from the common VCC-IO input. Both are connected to DCDC1 on this board.
+ */
+&pio {
+	vcc-pb-supply = <&reg_dcdc1>;
+	vcc-pc-supply = <&reg_dcdc1>;
+	vcc-pd-supply = <&reg_dcdc1>;
+	vcc-pe-supply = <&reg_dcdc1>;
+	vcc-pf-supply = <&reg_dcdc1>;
+	vcc-pg-supply = <&reg_dcdc1>;
+	vcc-ph-supply = <&reg_dcdc1>;
+};
+
 &pwm {
 	pinctrl-names = "default";
 	pinctrl-0 = <&pwm_pin>;

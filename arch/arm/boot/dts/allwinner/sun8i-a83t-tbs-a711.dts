@@ -358,6 +358,9 @@
 		reset-gpios = <&pio 4 18 GPIO_ACTIVE_LOW>; /* PE18 */
 		enable-gpios = <&pio 4 19 GPIO_ACTIVE_HIGH>; /* PE19 */
 
+		orientation = <1>;
+		rotation = <90>;
+
 		port {
 			hm5065_ep: endpoint {
 				remote-endpoint = <&csi_hm5065_ep>;
@@ -380,6 +383,9 @@
 		DVDD-supply = <&reg_eldo3>;
 		reset-gpios = <&pio 4 16 (GPIO_ACTIVE_LOW | GPIO_OPEN_DRAIN)>; /* PE16 */
 		enable-gpios = <&pio 4 17 (GPIO_ACTIVE_LOW | GPIO_OPEN_DRAIN)>; /* PE17 */
+
+		orientation = <0>;
+		rotation = <270>;
 
 		port {
 			gc2145_ep: endpoint {

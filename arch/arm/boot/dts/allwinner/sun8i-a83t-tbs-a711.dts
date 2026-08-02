@@ -179,6 +179,7 @@
 	speaker_amp: audio-amplifier {
 		compatible = "simple-audio-amplifier";
 		enable-gpios = <&pio 6 13 GPIO_ACTIVE_HIGH>; /* PG13 */
+		VCC-supply = <&reg_vmain>;
 		sound-name-prefix = "Speaker Amp";
 	};
 

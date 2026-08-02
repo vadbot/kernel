@@ -251,6 +251,17 @@ sun6i_isp_params_configure_lsc(struct sun6i_isp_device *isp_dev,
 }
 
 static void
+sun6i_isp_params_configure_drc(struct sun6i_isp_device *isp_dev,
+			       const struct sun6i_isp_params_config *config)
+{
+	sun6i_isp_params_table_write(isp_dev, &isp_dev->tables.drc,
+				     SUN6I_ISP_TABLE_DRC_OFFSET,
+				     SUN6I_ISP_FE_CTRL_DRC_UPDATE,
+				     config->drc.table,
+				     sizeof(config->drc.table));
+}
+
+static void
 sun6i_isp_params_configure_cnr(struct sun6i_isp_device *isp_dev,
 			       const struct sun6i_isp_params_config *config)
 {
@@ -363,6 +374,9 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 	if (modules & SUN6I_ISP_MODULE_LSC)
 		sun6i_isp_params_configure_lsc(isp_dev, config);
 
+	if (modules & SUN6I_ISP_MODULE_DRC)
+		sun6i_isp_params_configure_drc(isp_dev, config);
+
 	if (modules & SUN6I_ISP_MODULE_RGB2RGB)
 		sun6i_isp_params_configure_rgb2rgb(isp_dev, config);
 
@@ -390,6 +404,9 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 
 	if (modules & SUN6I_ISP_MODULE_LSC)
 		value |= SUN6I_ISP_MODULE_EN_LSC;
+
+	if (modules & SUN6I_ISP_MODULE_DRC)
+		value |= SUN6I_ISP_MODULE_EN_RGB_DRC;
 
 	if (modules & SUN6I_ISP_MODULE_RGB2RGB)
 		value |= SUN6I_ISP_MODULE_EN_RGB2RGB;

@@ -20,6 +20,7 @@
 #define SUN6I_ISP_MODULE_RGB2RGB		(1U << 7)
 #define SUN6I_ISP_MODULE_GAMMA			(1U << 8)
 #define SUN6I_ISP_MODULE_LSC			(1U << 9)
+#define SUN6I_ISP_MODULE_DRC			(1U << 10)
 
 struct sun6i_isp_params_config_bayer {
 	__u16	offset_r;
@@ -105,6 +106,11 @@ struct sun6i_isp_params_config_lsc {
 	__u16	table_b[256];
 };
 
+/* Dynamic range compression curve, one 16-bit entry per input level. */
+struct sun6i_isp_params_config_drc {
+	__u16	table[256];
+};
+
 struct sun6i_isp_params_config {
 	__u32					modules_used;
 
@@ -118,6 +124,7 @@ struct sun6i_isp_params_config {
 	struct sun6i_isp_params_config_rgb2rgb	rgb2rgb;
 	struct sun6i_isp_params_config_gamma	gamma;
 	struct sun6i_isp_params_config_lsc	lsc;
+	struct sun6i_isp_params_config_drc	drc;
 };
 
 #endif /* _UAPI_SUN6I_ISP_CONFIG_H */

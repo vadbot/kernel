@@ -982,6 +982,7 @@ static int hm5065_3a_lock(struct hm5065_dev *sensor, struct v4l2_ctrl *ctrl)
 {
 	bool awb_lock = ctrl->val & V4L2_LOCK_WHITE_BALANCE;
 	bool ae_lock = ctrl->val & V4L2_LOCK_EXPOSURE;
+	bool af_lock = ctrl->val & V4L2_LOCK_FOCUS;
 	int ret = 0;
 
 	if ((ctrl->val ^ ctrl->cur.val) & V4L2_LOCK_EXPOSURE
@@ -994,6 +995,16 @@ static int hm5065_3a_lock(struct hm5065_dev *sensor, struct v4l2_ctrl *ctrl)
 		cci_write(sensor->regmap, HM5065_REG_WB_MISC_SETTINGS,
 			  awb_lock ?
 			  HM5065_REG_WB_MISC_SETTINGS_FREEZE_ALGO : 0, &ret);
+
+	/*
+	 * Parking the algorithm in the manual mode holds the lens at its
+	 * current position; no lens command is sent, so nothing moves.
+	 */
+	if (((ctrl->val ^ ctrl->cur.val) & V4L2_LOCK_FOCUS)
+	    && sensor->ctrls.focus_auto->val)
+		cci_write(sensor->regmap, HM5065_REG_AF_MODE,
+			  af_lock ? HM5065_REG_AF_MODE_MANUAL :
+			  HM5065_REG_AF_MODE_CONTINUOUS, &ret);
 
 	return ret;
 }

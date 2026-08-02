@@ -62,6 +62,48 @@ static const struct sun6i_isp_proc_format sun6i_isp_proc_formats[] = {
 		.mbus_code	= MEDIA_BUS_FMT_SRGGB10_1X10,
 		.input_format	= SUN6I_ISP_INPUT_FMT_RAW_RGGB,
 	},
+
+	{
+		.mbus_code	= MEDIA_BUS_FMT_YUYV8_2X8,
+		.input_format	= SUN6I_ISP_INPUT_FMT_YUV422,
+		.input_yuv_seq	= SUN6I_ISP_INPUT_YUV_SEQ_YUYV,
+	},
+	{
+		.mbus_code	= MEDIA_BUS_FMT_YVYU8_2X8,
+		.input_format	= SUN6I_ISP_INPUT_FMT_YUV422,
+		.input_yuv_seq	= SUN6I_ISP_INPUT_YUV_SEQ_YVYU,
+	},
+	{
+		.mbus_code	= MEDIA_BUS_FMT_UYVY8_2X8,
+		.input_format	= SUN6I_ISP_INPUT_FMT_YUV422,
+		.input_yuv_seq	= SUN6I_ISP_INPUT_YUV_SEQ_UYVY,
+	},
+	{
+		.mbus_code	= MEDIA_BUS_FMT_VYUY8_2X8,
+		.input_format	= SUN6I_ISP_INPUT_FMT_YUV422,
+		.input_yuv_seq	= SUN6I_ISP_INPUT_YUV_SEQ_VYUY,
+	},
+
+	{
+		.mbus_code	= MEDIA_BUS_FMT_YUYV8_1X16,
+		.input_format	= SUN6I_ISP_INPUT_FMT_YUV422,
+		.input_yuv_seq	= SUN6I_ISP_INPUT_YUV_SEQ_YUYV,
+	},
+	{
+		.mbus_code	= MEDIA_BUS_FMT_YVYU8_1X16,
+		.input_format	= SUN6I_ISP_INPUT_FMT_YUV422,
+		.input_yuv_seq	= SUN6I_ISP_INPUT_YUV_SEQ_YVYU,
+	},
+	{
+		.mbus_code	= MEDIA_BUS_FMT_UYVY8_1X16,
+		.input_format	= SUN6I_ISP_INPUT_FMT_YUV422,
+		.input_yuv_seq	= SUN6I_ISP_INPUT_YUV_SEQ_UYVY,
+	},
+	{
+		.mbus_code	= MEDIA_BUS_FMT_VYUY8_1X16,
+		.input_format	= SUN6I_ISP_INPUT_FMT_YUV422,
+		.input_yuv_seq	= SUN6I_ISP_INPUT_YUV_SEQ_VYUY,
+	},
 };
 
 const struct sun6i_isp_proc_format *sun6i_isp_proc_format_find(u32 mbus_code)
@@ -272,11 +314,17 @@ static const struct v4l2_subdev_video_ops sun6i_isp_proc_video_ops = {
 static void
 sun6i_isp_proc_mbus_format_prepare(struct v4l2_mbus_framefmt *mbus_format)
 {
-	if (!sun6i_isp_proc_format_find(mbus_format->code))
-		mbus_format->code = sun6i_isp_proc_formats[0].mbus_code;
+	const struct sun6i_isp_proc_format *format;
+
+	format = sun6i_isp_proc_format_find(mbus_format->code);
+	if (!format) {
+		format = &sun6i_isp_proc_formats[0];
+		mbus_format->code = format->mbus_code;
+	}
 
 	mbus_format->field = V4L2_FIELD_NONE;
-	mbus_format->colorspace = V4L2_COLORSPACE_RAW;
+	mbus_format->colorspace = sun6i_isp_proc_format_bayer(format) ?
+				  V4L2_COLORSPACE_RAW : V4L2_COLORSPACE_SRGB;
 	mbus_format->quantization = V4L2_QUANTIZATION_DEFAULT;
 	mbus_format->xfer_func = V4L2_XFER_FUNC_DEFAULT;
 }

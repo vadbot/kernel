@@ -120,6 +120,19 @@ sun6i_isp_params_configure_yuv_gain_offset(struct sun6i_isp_device *isp_dev,
 }
 
 static void
+sun6i_isp_params_configure_contrast(struct sun6i_isp_device *isp_dev,
+				    const struct sun6i_isp_params_config *config)
+{
+	const struct sun6i_isp_params_config_contrast *contrast =
+		&config->contrast;
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_CONTRAST_CFG_REG,
+			     SUN6I_ISP_CONTRAST_CFG_LEVEL(contrast->level) |
+			     SUN6I_ISP_CONTRAST_CFG_MIN(contrast->min) |
+			     SUN6I_ISP_CONTRAST_CFG_MAX(contrast->max));
+}
+
+static void
 sun6i_isp_params_configure_cnr(struct sun6i_isp_device *isp_dev,
 			       const struct sun6i_isp_params_config *config)
 {
@@ -214,6 +227,9 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 	if (modules & SUN6I_ISP_MODULE_CNR)
 		sun6i_isp_params_configure_cnr(isp_dev, config);
 
+	if (modules & SUN6I_ISP_MODULE_CONTRAST)
+		sun6i_isp_params_configure_contrast(isp_dev, config);
+
 	value = sun6i_isp_load_read(isp_dev, SUN6I_ISP_MODULE_EN_REG);
 	/* Clear all modules but keep input configuration. */
 	value &= SUN6I_ISP_MODULE_EN_SRC0 | SUN6I_ISP_MODULE_EN_SRC1;
@@ -226,6 +242,9 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 
 	if (modules & SUN6I_ISP_MODULE_CNR)
 		value |= SUN6I_ISP_MODULE_EN_CNR;
+
+	if (modules & SUN6I_ISP_MODULE_CONTRAST)
+		value |= SUN6I_ISP_MODULE_EN_CONTRAST;
 
 	/* Bayer stage is always enabled. */
 

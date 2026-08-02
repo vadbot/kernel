@@ -245,6 +245,21 @@
 #define SUN6I_ISP_WB_CFG_REG			0x148
 #define SUN6I_ISP_WB_CFG_CLIP(v)		((v) & GENMASK(11, 0))
 
+/* Contrast */
+
+#define SUN6I_ISP_CONTRAST_CFG_REG		0x164
+#define SUN6I_ISP_CONTRAST_CFG_LEVEL(v)		((v) & GENMASK(3, 0))
+#define SUN6I_ISP_CONTRAST_CFG_MIN(v)		(((v) << 8) & GENMASK(15, 8))
+#define SUN6I_ISP_CONTRAST_CFG_MAX(v)		(((v) << 16) & GENMASK(23, 16))
+
+/* Saturation */
+
+#define SUN6I_ISP_SATURATION_CFG_REG		0x168
+#define SUN6I_ISP_SATURATION_CFG_R(v)		((v) & GENMASK(3, 0))
+#define SUN6I_ISP_SATURATION_CFG_G(v)		(((v) << 4) & GENMASK(7, 4))
+#define SUN6I_ISP_SATURATION_CFG_B(v)		(((v) << 8) & GENMASK(11, 8))
+#define SUN6I_ISP_SATURATION_CFG_GAIN(v)	(((v) << 16) & GENMASK(24, 16))
+
 /* CNR */
 
 #define SUN6I_ISP_CNR_REG			0x14c

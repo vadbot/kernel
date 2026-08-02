@@ -245,6 +245,36 @@
 #define SUN6I_ISP_WB_CFG_REG			0x148
 #define SUN6I_ISP_WB_CFG_CLIP(v)		((v) & GENMASK(11, 0))
 
+/* Sharpness */
+
+#define SUN6I_ISP_SAP_CFG_REG			0x160
+#define SUN6I_ISP_SAP_CFG_LEVEL(v)		((v) & GENMASK(11, 0))
+#define SUN6I_ISP_SAP_CFG_MIN(v)		(((v) << 16) & GENMASK(23, 16))
+#define SUN6I_ISP_SAP_CFG_MAX(v)		(((v) << 24) & GENMASK(31, 24))
+
+/* RGB2RGB */
+
+/*
+ * A 3x3 colour correction matrix followed by a per-channel offset. The
+ * twelve values are packed two to a register, except that the last
+ * matrix coefficient shares a register with the first offset.
+ */
+
+#define SUN6I_ISP_RGB2RGB_GAIN0_REG		0x188
+#define SUN6I_ISP_RGB2RGB_GAIN1_REG		0x18c
+#define SUN6I_ISP_RGB2RGB_GAIN2_REG		0x190
+#define SUN6I_ISP_RGB2RGB_GAIN3_REG		0x194
+#define SUN6I_ISP_RGB2RGB_GAIN_LOW(v)		((v) & GENMASK(11, 0))
+#define SUN6I_ISP_RGB2RGB_GAIN_HIGH(v)		(((v) << 16) & GENMASK(27, 16))
+
+#define SUN6I_ISP_RGB2RGB_GAIN4_REG		0x198
+#define SUN6I_ISP_RGB2RGB_GAIN4_MATRIX(v)	((v) & GENMASK(11, 0))
+#define SUN6I_ISP_RGB2RGB_GAIN4_OFFSET_R(v)	(((v) << 16) & GENMASK(28, 16))
+
+#define SUN6I_ISP_RGB2RGB_OFFSET_REG		0x19c
+#define SUN6I_ISP_RGB2RGB_OFFSET_G(v)		((v) & GENMASK(12, 0))
+#define SUN6I_ISP_RGB2RGB_OFFSET_B(v)		(((v) << 16) & GENMASK(28, 16))
+
 /* Contrast */
 
 #define SUN6I_ISP_CONTRAST_CFG_REG		0x164

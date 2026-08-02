@@ -147,6 +147,18 @@ sun6i_isp_params_configure_saturation(struct sun6i_isp_device *isp_dev,
 }
 
 static void
+sun6i_isp_params_configure_sharp(struct sun6i_isp_device *isp_dev,
+				 const struct sun6i_isp_params_config *config)
+{
+	const struct sun6i_isp_params_config_sharp *sharp = &config->sharp;
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_SAP_CFG_REG,
+			     SUN6I_ISP_SAP_CFG_LEVEL(sharp->level) |
+			     SUN6I_ISP_SAP_CFG_MIN(sharp->min) |
+			     SUN6I_ISP_SAP_CFG_MAX(sharp->max));
+}
+
+static void
 sun6i_isp_params_configure_cnr(struct sun6i_isp_device *isp_dev,
 			       const struct sun6i_isp_params_config *config)
 {
@@ -247,6 +259,9 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 	if (modules & SUN6I_ISP_MODULE_SATURATION)
 		sun6i_isp_params_configure_saturation(isp_dev, config);
 
+	if (modules & SUN6I_ISP_MODULE_SHARP)
+		sun6i_isp_params_configure_sharp(isp_dev, config);
+
 	value = sun6i_isp_load_read(isp_dev, SUN6I_ISP_MODULE_EN_REG);
 	/* Clear all modules but keep input configuration. */
 	value &= SUN6I_ISP_MODULE_EN_SRC0 | SUN6I_ISP_MODULE_EN_SRC1;
@@ -265,6 +280,9 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 
 	if (modules & SUN6I_ISP_MODULE_SATURATION)
 		value |= SUN6I_ISP_MODULE_EN_SATU;
+
+	if (modules & SUN6I_ISP_MODULE_SHARP)
+		value |= SUN6I_ISP_MODULE_EN_SAP;
 
 	/* Bayer stage is always enabled. */
 

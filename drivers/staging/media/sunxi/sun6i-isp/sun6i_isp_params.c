@@ -159,6 +159,39 @@ sun6i_isp_params_configure_sharp(struct sun6i_isp_device *isp_dev,
 }
 
 static void
+sun6i_isp_params_configure_rgb2rgb(struct sun6i_isp_device *isp_dev,
+				   const struct sun6i_isp_params_config *config)
+{
+	const struct sun6i_isp_params_config_rgb2rgb *rgb2rgb =
+		&config->rgb2rgb;
+	const __u16 *matrix = &rgb2rgb->matrix[0][0];
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_RGB2RGB_GAIN0_REG,
+			     SUN6I_ISP_RGB2RGB_GAIN_LOW(matrix[0]) |
+			     SUN6I_ISP_RGB2RGB_GAIN_HIGH(matrix[1]));
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_RGB2RGB_GAIN1_REG,
+			     SUN6I_ISP_RGB2RGB_GAIN_LOW(matrix[2]) |
+			     SUN6I_ISP_RGB2RGB_GAIN_HIGH(matrix[3]));
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_RGB2RGB_GAIN2_REG,
+			     SUN6I_ISP_RGB2RGB_GAIN_LOW(matrix[4]) |
+			     SUN6I_ISP_RGB2RGB_GAIN_HIGH(matrix[5]));
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_RGB2RGB_GAIN3_REG,
+			     SUN6I_ISP_RGB2RGB_GAIN_LOW(matrix[6]) |
+			     SUN6I_ISP_RGB2RGB_GAIN_HIGH(matrix[7]));
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_RGB2RGB_GAIN4_REG,
+			     SUN6I_ISP_RGB2RGB_GAIN4_MATRIX(matrix[8]) |
+			     SUN6I_ISP_RGB2RGB_GAIN4_OFFSET_R(rgb2rgb->offset[0]));
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_RGB2RGB_OFFSET_REG,
+			     SUN6I_ISP_RGB2RGB_OFFSET_G(rgb2rgb->offset[1]) |
+			     SUN6I_ISP_RGB2RGB_OFFSET_B(rgb2rgb->offset[2]));
+}
+
+static void
 sun6i_isp_params_configure_cnr(struct sun6i_isp_device *isp_dev,
 			       const struct sun6i_isp_params_config *config)
 {
@@ -225,12 +258,15 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 	u32 value;
 
 	/*
-	 * The bayer domain modules sit before the demosaic and have nothing
-	 * to act on when the input is already YUV, so leave them alone.
+	 * Some modules only exist on the way from bayer to YUV: the bayer
+	 * gain/offset and the bayer denoise ahead of the demosaic, the
+	 * colour correction matrix behind it. None of them has anything to
+	 * act on when the input is already YUV, so leave them alone.
 	 */
 
 	if (!bayer)
-		modules &= ~(SUN6I_ISP_MODULE_BDNF | SUN6I_ISP_MODULE_BAYER);
+		modules &= ~(SUN6I_ISP_MODULE_BDNF | SUN6I_ISP_MODULE_BAYER |
+			     SUN6I_ISP_MODULE_RGB2RGB);
 
 	/*
 	 * The bayer and YUV gain/offset are the same registers behind two
@@ -262,6 +298,9 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 	if (modules & SUN6I_ISP_MODULE_SHARP)
 		sun6i_isp_params_configure_sharp(isp_dev, config);
 
+	if (modules & SUN6I_ISP_MODULE_RGB2RGB)
+		sun6i_isp_params_configure_rgb2rgb(isp_dev, config);
+
 	value = sun6i_isp_load_read(isp_dev, SUN6I_ISP_MODULE_EN_REG);
 	/* Clear all modules but keep input configuration. */
 	value &= SUN6I_ISP_MODULE_EN_SRC0 | SUN6I_ISP_MODULE_EN_SRC1;
@@ -283,6 +322,9 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 
 	if (modules & SUN6I_ISP_MODULE_SHARP)
 		value |= SUN6I_ISP_MODULE_EN_SAP;
+
+	if (modules & SUN6I_ISP_MODULE_RGB2RGB)
+		value |= SUN6I_ISP_MODULE_EN_RGB2RGB;
 
 	/* Bayer stage is always enabled. */
 

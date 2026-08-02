@@ -97,6 +97,28 @@ sun6i_isp_params_configure_bayer(struct sun6i_isp_device *isp_dev,
 			     SUN6I_ISP_BAYER_GAIN1_B(bayer->gain_b));
 }
 
+static void
+sun6i_isp_params_configure_yuv_gain_offset(struct sun6i_isp_device *isp_dev,
+					   const struct sun6i_isp_params_config *config)
+{
+	const struct sun6i_isp_params_config_yuv_gain_offset *yuv =
+		&config->yuv_gain_offset;
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_YUV_OFFSET0_REG,
+			     SUN6I_ISP_YUV_OFFSET0_Y(yuv->offset_y) |
+			     SUN6I_ISP_YUV_OFFSET0_U(yuv->offset_u));
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_YUV_OFFSET1_REG,
+			     SUN6I_ISP_YUV_OFFSET1_V(yuv->offset_v));
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_YUV_GAIN0_REG,
+			     SUN6I_ISP_YUV_GAIN0_Y(yuv->gain_y) |
+			     SUN6I_ISP_YUV_GAIN0_U(yuv->gain_u));
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_YUV_GAIN1_REG,
+			     SUN6I_ISP_YUV_GAIN1_V(yuv->gain_v));
+}
+
 static void sun6i_isp_params_configure_wb(struct sun6i_isp_device *isp_dev)
 {
 	/* These are default values that need to be set to get an output. */
@@ -152,6 +174,7 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 				   const struct sun6i_isp_params_config *config)
 {
 	bool bayer = sun6i_isp_proc_bayer(isp_dev);
+	u32 modules = config->modules_used;
 	u32 value;
 
 	/*
@@ -159,18 +182,36 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 	 * to act on when the input is already YUV, so leave them alone.
 	 */
 
-	if (bayer && (config->modules_used & SUN6I_ISP_MODULE_BDNF))
+	if (!bayer)
+		modules &= ~(SUN6I_ISP_MODULE_BDNF | SUN6I_ISP_MODULE_BAYER);
+
+	/*
+	 * The bayer and YUV gain/offset are the same registers behind two
+	 * enable bits, so let the bayer one win rather than program the
+	 * block twice and enable both interpretations of it.
+	 */
+
+	if (modules & SUN6I_ISP_MODULE_BAYER)
+		modules &= ~SUN6I_ISP_MODULE_YUV_GAIN_OFFSET;
+
+	if (modules & SUN6I_ISP_MODULE_BDNF)
 		sun6i_isp_params_configure_bdnf(isp_dev, config);
 
-	if (bayer && (config->modules_used & SUN6I_ISP_MODULE_BAYER))
+	if (modules & SUN6I_ISP_MODULE_BAYER)
 		sun6i_isp_params_configure_bayer(isp_dev, config);
+
+	if (modules & SUN6I_ISP_MODULE_YUV_GAIN_OFFSET)
+		sun6i_isp_params_configure_yuv_gain_offset(isp_dev, config);
 
 	value = sun6i_isp_load_read(isp_dev, SUN6I_ISP_MODULE_EN_REG);
 	/* Clear all modules but keep input configuration. */
 	value &= SUN6I_ISP_MODULE_EN_SRC0 | SUN6I_ISP_MODULE_EN_SRC1;
 
-	if (bayer && (config->modules_used & SUN6I_ISP_MODULE_BDNF))
+	if (modules & SUN6I_ISP_MODULE_BDNF)
 		value |= SUN6I_ISP_MODULE_EN_BDNF;
+
+	if (modules & SUN6I_ISP_MODULE_YUV_GAIN_OFFSET)
+		value |= SUN6I_ISP_MODULE_EN_YUV_GAIN_OFFSET;
 
 	/* Bayer stage is always enabled. */
 

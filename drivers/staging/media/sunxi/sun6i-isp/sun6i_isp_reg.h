@@ -206,6 +206,29 @@
 #define SUN6I_ISP_BAYER_GAIN1_GB(v)		((v) & GENMASK(11, 0))
 #define SUN6I_ISP_BAYER_GAIN1_B(v)		(((v) << 16) & GENMASK(27, 16))
 
+/*
+ * YUV gain/offset
+ *
+ * This is the same register block as the bayer gain/offset above, laid
+ * out for three components instead of four and with narrower offsets.
+ * MODULE_EN picks which of the two the hardware applies, so only one of
+ * them can be in use at a time.
+ */
+
+#define SUN6I_ISP_YUV_OFFSET0_REG		0xe0
+#define SUN6I_ISP_YUV_OFFSET0_Y(v)		((v) & GENMASK(10, 0))
+#define SUN6I_ISP_YUV_OFFSET0_U(v)		(((v) << 16) & GENMASK(26, 16))
+
+#define SUN6I_ISP_YUV_OFFSET1_REG		0xe4
+#define SUN6I_ISP_YUV_OFFSET1_V(v)		((v) & GENMASK(10, 0))
+
+#define SUN6I_ISP_YUV_GAIN0_REG			0xe8
+#define SUN6I_ISP_YUV_GAIN0_Y(v)		((v) & GENMASK(11, 0))
+#define SUN6I_ISP_YUV_GAIN0_U(v)		(((v) << 16) & GENMASK(27, 16))
+
+#define SUN6I_ISP_YUV_GAIN1_REG			0xec
+#define SUN6I_ISP_YUV_GAIN1_V(v)		((v) & GENMASK(11, 0))
+
 /* WB */
 
 #define SUN6I_ISP_WB_GAIN0_REG			0x140

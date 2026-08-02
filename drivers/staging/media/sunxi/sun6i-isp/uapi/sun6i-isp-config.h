@@ -12,6 +12,7 @@
 
 #define SUN6I_ISP_MODULE_BAYER			(1U << 0)
 #define SUN6I_ISP_MODULE_BDNF			(1U << 1)
+#define SUN6I_ISP_MODULE_YUV_GAIN_OFFSET	(1U << 2)
 
 struct sun6i_isp_params_config_bayer {
 	__u16	offset_r;
@@ -33,11 +34,26 @@ struct sun6i_isp_params_config_bdnf {
 	__u8	coefficients_rb[5];
 };
 
+/*
+ * Shares hardware registers with the bayer gain/offset, so BAYER and
+ * YUV_GAIN_OFFSET are mutually exclusive in modules_used.
+ */
+struct sun6i_isp_params_config_yuv_gain_offset {
+	__u16	gain_y;
+	__u16	gain_u;
+	__u16	gain_v;
+
+	__u16	offset_y;
+	__u16	offset_u;
+	__u16	offset_v;
+};
+
 struct sun6i_isp_params_config {
 	__u32					modules_used;
 
 	struct sun6i_isp_params_config_bayer	bayer;
 	struct sun6i_isp_params_config_bdnf	bdnf;
+	struct sun6i_isp_params_config_yuv_gain_offset	yuv_gain_offset;
 };
 
 #endif /* _UAPI_SUN6I_ISP_CONFIG_H */

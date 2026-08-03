@@ -845,6 +845,24 @@ static const struct v4l2_file_operations sun6i_isp_params_fops = {
 	.poll		= vb2_fop_poll,
 };
 
+/* Media Entity */
+
+/*
+ * The params node is a video output device feeding a sub-device sink pad, so
+ * the pipeline asks it to validate its own link. It carries metadata with a
+ * fixed format and no geometry, so there is nothing to disagree about --
+ * but the operation has to exist, or v4l2_subdev_link_validate() calls the
+ * driver a bug and skips the check.
+ */
+static int sun6i_isp_params_link_validate(struct media_link *link)
+{
+	return 0;
+}
+
+static const struct media_entity_operations sun6i_isp_params_entity_ops = {
+	.link_validate	= sun6i_isp_params_link_validate,
+};
+
 /* Params */
 
 int sun6i_isp_params_setup(struct sun6i_isp_device *isp_dev)
@@ -868,6 +886,8 @@ int sun6i_isp_params_setup(struct sun6i_isp_device *isp_dev)
 	/* Media Pads */
 
 	pad->flags = MEDIA_PAD_FL_SOURCE | MEDIA_PAD_FL_MUST_CONNECT;
+
+	video_dev->entity.ops = &sun6i_isp_params_entity_ops;
 
 	ret = media_entity_pads_init(&video_dev->entity, 1, pad);
 	if (ret)

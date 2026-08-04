@@ -88,6 +88,8 @@ struct sun6i_isp_device {
 	struct reset_control		*reset;
 	int				irq;
 
+	struct dentry			*debugfs;
+
 	spinlock_t			state_lock; /* State helpers lock. */
 
 	/*
@@ -110,6 +112,7 @@ struct sun6i_isp_variant {
 /* Helpers */
 
 u32 sun6i_isp_load_read(struct sun6i_isp_device *isp_dev, u32 offset);
+u32 sun6i_isp_save_read(struct sun6i_isp_device *isp_dev, u32 offset);
 void sun6i_isp_load_write(struct sun6i_isp_device *isp_dev, u32 offset,
 			  u32 value);
 u32 sun6i_isp_address_value(dma_addr_t address);

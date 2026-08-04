@@ -37,6 +37,14 @@ properties:
       "#sound-dai-cells":
         const: 1
 
+      jack-type:
+        enum:
+          - headset
+          - headphone
+        description:
+          Type of accessory the board's audio jack accepts. If not
+          specified, jack detection is disabled.
+
       LDOIN-supply: true
       AVCC-supply: true
       VDDIO1-supply: true

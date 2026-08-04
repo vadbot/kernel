@@ -363,13 +363,19 @@
 
 /* Demosaic */
 
-/*
- * Not programmed: the demosaic runs on whatever these hold and produces a
- * correct picture with them left alone. Defined so that the register view
- * can show what that is.
- */
 #define SUN6I_ISP_CFA_CFG0_REG			0x154
+#define SUN6I_ISP_CFA_CFG0_DIR_TH(v)		((v) & GENMASK(12, 0))
+#define SUN6I_ISP_CFA_CFG0_MIN_RGB(v)		(((v) << 16) & GENMASK(25, 16))
+
+/*
+ * The minimum goes into three fields across two registers, the same value
+ * in each. The hardware writes its own measurement back over the same
+ * bits, so the save region reads a level rather than what was staged.
+ */
 #define SUN6I_ISP_CFA_CFG1_REG			0x158
+#define SUN6I_ISP_CFA_CFG1_MIN_RGB_LOW(v)	((v) & GENMASK(9, 0))
+#define SUN6I_ISP_CFA_CFG1_MIN_RGB_HIGH(v)	(((v) << 16) & GENMASK(25, 16))
+
 #define SUN6I_ISP_CFA_TEX_REG			0x15c
 
 /* CNR */

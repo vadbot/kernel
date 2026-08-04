@@ -11,12 +11,19 @@
 
 #define SUN6I_ISP_CAPTURE_NAME		"sun6i-isp-capture"
 
+/*
+ * The stride register holds a stride divided by four, so four is the least
+ * it can express; the vendor aligns every plane to 16 and this follows it.
+ */
+#define SUN6I_ISP_CAPTURE_STRIDE_ALIGN	16
+
 #define SUN6I_ISP_CAPTURE_WIDTH_MIN	16
 #define SUN6I_ISP_CAPTURE_WIDTH_MAX	3264
 #define SUN6I_ISP_CAPTURE_HEIGHT_MIN	16
 #define SUN6I_ISP_CAPTURE_HEIGHT_MAX	2448
 
 struct sun6i_isp_device;
+struct v4l2_format_info;
 
 struct sun6i_isp_capture_format {
 	u32	pixelformat;
@@ -58,6 +65,11 @@ void sun6i_isp_capture_format(struct sun6i_isp_device *isp_dev,
 
 const struct sun6i_isp_capture_format *
 sun6i_isp_capture_format_find(u32 pixelformat);
+
+unsigned int sun6i_isp_capture_stride(const struct v4l2_format_info *info,
+				      unsigned int plane, unsigned int width);
+unsigned int sun6i_isp_capture_image_size(u32 pixelformat, unsigned int width,
+					  unsigned int height);
 
 /* Capture */
 

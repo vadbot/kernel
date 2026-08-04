@@ -44,6 +44,13 @@
  */
 #define SUN6I_ISP_STATS_AWB_SIZE	0x200
 
+/*
+ * The same thing on the exposure side: the section is 0x600 but the
+ * hardware writes one plane of 64 zones, 0x400, which is also where the
+ * vendor's parser loop stops.
+ */
+#define SUN6I_ISP_STATS_AE_SIZE		0x400
+
 /* Stats */
 
 static void sun6i_isp_stats_buffer_fill(struct sun6i_isp_device *isp_dev,
@@ -67,7 +74,7 @@ static void sun6i_isp_stats_buffer_fill(struct sun6i_isp_device *isp_dev,
 
 	if (modules & SUN6I_ISP_MODULE_EN_AE) {
 		memcpy(&stats->ae, base + SUN6I_ISP_STATS_AE_OFFSET,
-		       sizeof(stats->ae));
+		       SUN6I_ISP_STATS_AE_SIZE);
 		blocks |= SUN6I_ISP_STAT_AE;
 	}
 

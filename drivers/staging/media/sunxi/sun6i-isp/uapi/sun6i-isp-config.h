@@ -302,8 +302,15 @@ struct sun6i_isp_stats_afs {
 /*
  * Per-window channel sums and the pixel count they cover. The vendor
  * discards a window whose count is under 8 and otherwise normalises by
- * count >> 3. Up to a 16 by 16 grid, with the origin depending on the
- * bayer phase.
+ * count >> 3. The origin depends on the bayer phase.
+ *
+ * The array is sized for the region the hardware is given, but only the
+ * first 32 records are populated on the A83T; the rest are zeroed, so
+ * the vendor's own count test rejects them. The populated records form
+ * a grid eight columns wide whose cell size follows the programmed
+ * window, exactly, up to a window 384 pixels wide -- beyond that the
+ * relation breaks down and is not yet understood, so treat a wide
+ * window's numbers as unreliable rather than as a measurement.
  */
 struct sun6i_isp_stats_awb_window {
 	__u32	sum[3];

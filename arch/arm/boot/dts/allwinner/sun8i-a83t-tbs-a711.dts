@@ -192,7 +192,23 @@
 		#size-cells = <0>;
 		compatible = "simple-audio-card";
 		simple-audio-card,name = "ac100-audio";
-		simple-audio-card,aux-devs = <&ac100_codec_analog>, <&speaker_amp>;
+		/*
+		 * The digital codec is an aux device on top of being a
+		 * DAI-link codec: simple-card only wires up jack
+		 * detection (set_jack) for aux components.
+		 */
+		simple-audio-card,aux-devs = <&ac100_codec_analog>,
+					     <&ac100_codec>, <&speaker_amp>;
+		/*
+		 * The component name comes from fmt_single_name(); verify
+		 * against /sys/kernel/debug/asoc/components if the jack
+		 * pins do not follow plug state.
+		 */
+		simple-audio-card,jack-pins =
+				"sun8i-codec.ac100-codec", "Headphone Jack",
+				"sun8i-codec.ac100-codec", "Headset Microphone";
+		/* SND_JACK_HEADPHONE, SND_JACK_MICROPHONE */
+		simple-audio-card,jack-pins-mask = <1>, <2>;
 		simple-audio-card,widgets = "Microphone", "Headset Microphone",
 					    "Microphone", "Internal Microphone",
 					    "Headphone", "Headphone Jack",
@@ -534,6 +550,7 @@
 			interrupts = <0 12 IRQ_TYPE_LEVEL_LOW>; /* PL12 */
 			#clock-cells = <0>;
 			clock-output-names = "4M_adda";
+			jack-type = "headset";
 
 			LDOIN-supply = <&reg_aldo2>;
 			AVCC-supply = <&reg_aldo3>;

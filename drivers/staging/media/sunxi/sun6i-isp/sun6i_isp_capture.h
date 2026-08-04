@@ -7,6 +7,7 @@
 #ifndef _SUN6I_ISP_CAPTURE_H_
 #define _SUN6I_ISP_CAPTURE_H_
 
+#include <media/v4l2-ctrls.h>
 #include <media/v4l2-device.h>
 
 #define SUN6I_ISP_CAPTURE_NAME		"sun6i-isp-capture"
@@ -77,7 +78,11 @@ struct sun6i_isp_capture {
 	struct mutex			lock; /* Queue lock. */
 	struct media_pad		pad;
 
+	struct v4l2_ctrl_handler	ctrl_handler;
+
 	struct v4l2_format		format;
+	bool				mirror;
+	bool				flip;
 };
 
 /* Helpers */

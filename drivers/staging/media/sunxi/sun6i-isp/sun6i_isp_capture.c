@@ -186,7 +186,7 @@ static void sun6i_isp_capture_state_cleanup(struct sun6i_isp_device *isp_dev,
 {
 	struct sun6i_isp_capture_state *state = &isp_dev->capture.state;
 	struct sun6i_isp_buffer **isp_buffer_states[] = {
-		&state->pending, &state->current, &state->complete,
+		&state->pending, &state->active,
 	};
 	struct sun6i_isp_buffer *isp_buffer;
 	struct vb2_buffer *vb2_buffer;
@@ -252,6 +252,7 @@ complete:
 void sun6i_isp_capture_state_complete(struct sun6i_isp_device *isp_dev)
 {
 	struct sun6i_isp_capture_state *state = &isp_dev->capture.state;
+	struct sun6i_isp_buffer *done;
 	unsigned long flags;
 
 	spin_lock_irqsave(&state->lock, flags);
@@ -259,21 +260,21 @@ void sun6i_isp_capture_state_complete(struct sun6i_isp_device *isp_dev)
 	if (!state->pending)
 		goto complete;
 
-	state->complete = state->current;
-	state->current = state->pending;
+	/*
+	 * The hardware has taken the staged buffer, so the one it was writing
+	 * before is finished and goes back to userspace.
+	 */
+	done = state->active;
+	state->active = state->pending;
 	state->pending = NULL;
 
-	if (state->complete) {
-		struct sun6i_isp_buffer *isp_buffer = state->complete;
-		struct vb2_buffer *vb2_buffer =
-			&isp_buffer->v4l2_buffer.vb2_buf;
+	if (done) {
+		struct vb2_buffer *vb2_buffer = &done->v4l2_buffer.vb2_buf;
 
 		vb2_buffer->timestamp = ktime_get_ns();
-		isp_buffer->v4l2_buffer.sequence = state->sequence;
+		done->v4l2_buffer.sequence = state->sequence;
 
 		vb2_buffer_done(vb2_buffer, VB2_BUF_STATE_DONE);
-
-		state->complete = NULL;
 	}
 
 complete:

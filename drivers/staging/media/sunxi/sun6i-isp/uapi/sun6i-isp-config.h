@@ -121,9 +121,26 @@ struct sun6i_isp_params_config_drc {
 };
 
 /*
- * Window the statistics are gathered over, divided into a grid of zones
- * for the ones that report per-zone. Sizes and positions are in pixels;
- * the hardware wants them halved, which the driver does.
+ * Geometry of the grid the statistics are gathered over. Sizes and
+ * positions are in pixels; the hardware wants them halved, which the
+ * driver does.
+ *
+ * width and height give the size of ONE ZONE, not of the whole area
+ * measured. The area is the zone times the zone count, so a caller that
+ * wants to cover a frame asks for frame_width / horz_num here. Passing
+ * the frame size asks for a grid horz_num times too wide, which runs
+ * off the sensor and quietly measures nothing useful.
+ *
+ * This is measured, not assumed. Holding the size and sweeping
+ * horz_num over 1, 2, 4 and 8 leaves every exposure zone sum bit
+ * identical -- a per-zone pixel count cannot depend on how many zones
+ * there are unless the register is the zone. The vendor agrees:
+ * HandleAeStat() divides each zone by the width times the height read
+ * back out of the hardware's own saved AE_SIZE.
+ *
+ * The exposure zone covers width by height/2 pixels, again measured:
+ * the sum is 254 * width * height / 2 to the pixel on a white field,
+ * for every width from 64 to 384.
  */
 struct sun6i_isp_params_config_h3a_window {
 	__u8	horz_num;
@@ -265,12 +282,16 @@ struct sun6i_isp_stats_hist {
 /*
  * Per-zone channel sums. The fourth word is not read by the vendor.
  *
- * Only the first 64 zones are known to be a plane. The vendor points a
- * second plane at zone 64 and a third beyond the end of this region
- * entirely, which does not reconcile with the region being this size, so
- * the whole region is handed over as zones and the tail is whatever the
- * hardware actually put there. Do not assume zones[64] onwards are more
- * of the same until this is settled on hardware.
+ * The hardware writes one plane of 64 zones, which is the vendor's own
+ * loop bound, and the array is sized for the region it is given rather
+ * than for that. Only horz_num * vert_num of the 64 carry a
+ * measurement, and fewer when the grid overruns the sensor; the rest
+ * are zeroed. Measured on a white field with an 8 by 8 grid: zones 0 to
+ * 63 all read 254 * width * height / 2 while the grid fits, and 64
+ * onward were never written.
+ *
+ * The second and third planes the vendor points at zone 64 and beyond
+ * the region entirely are still unexplained and are not exposed.
  */
 struct sun6i_isp_stats_ae_zone {
 	__u32	sum[3];

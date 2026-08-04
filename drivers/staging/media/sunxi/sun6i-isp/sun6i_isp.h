@@ -7,6 +7,8 @@
 #ifndef _SUN6I_ISP_H_
 #define _SUN6I_ISP_H_
 
+#include <linux/mutex.h>
+
 #include <media/v4l2-device.h>
 #include <media/videobuf2-v4l2.h>
 
@@ -68,7 +70,7 @@ struct sun6i_isp_device {
 
 	struct sun6i_isp_v4l2		v4l2;
 	struct sun6i_isp_proc		proc;
-	struct sun6i_isp_capture	capture;
+	struct sun6i_isp_capture	captures[SUN6I_ISP_CAPTURE_COUNT];
 	struct sun6i_isp_params		params;
 
 	struct regmap			*regmap;
@@ -78,6 +80,15 @@ struct sun6i_isp_device {
 	int				irq;
 
 	spinlock_t			state_lock; /* State helpers lock. */
+
+	/*
+	 * Serialises the channels against each other while the set of streaming
+	 * channels changes: each change stops the pipeline, reprograms every
+	 * channel and starts it again, which is neither atomic nor allowed to
+	 * interleave with the same sequence from the other channel. The queue
+	 * locks videobuf2 holds around this are per channel, so they do not.
+	 */
+	struct mutex			stream_lock; /* Channel start/stop lock. */
 };
 
 struct sun6i_isp_variant {
@@ -97,6 +108,7 @@ u32 sun6i_isp_address_value(dma_addr_t address);
 /* Pipeline */
 
 int sun6i_isp_pipeline_start(struct sun6i_isp_device *isp_dev);
+int sun6i_isp_pipeline_restart(struct sun6i_isp_device *isp_dev);
 
 /* State */
 

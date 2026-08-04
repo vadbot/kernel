@@ -10,6 +10,8 @@
 #include <media/v4l2-device.h>
 
 #define SUN6I_ISP_CAPTURE_NAME		"sun6i-isp-capture"
+#define SUN6I_ISP_CAPTURE_MAIN_NAME	"sun6i-isp-capture-main"
+#define SUN6I_ISP_CAPTURE_SELF_NAME	"sun6i-isp-capture-self"
 
 /*
  * The stride register holds a stride divided by four, so four is the least
@@ -30,6 +32,26 @@ struct sun6i_isp_capture_format {
 	u8	output_format;
 };
 
+/*
+ * The hardware writes out through two independent channels, each with
+ * its own size, scaler and buffer addresses. They are laid out
+ * identically, so a channel is described by where its registers are.
+ */
+enum sun6i_isp_capture_id {
+	SUN6I_ISP_CAPTURE_MAIN	= 0,
+	SUN6I_ISP_CAPTURE_SELF	= 1,
+	SUN6I_ISP_CAPTURE_COUNT	= 2,
+};
+
+struct sun6i_isp_capture_regs {
+	u32	size_cfg;
+	u32	scale_cfg;
+	u32	cfg;
+	u32	y_addr0;
+	u32	u_addr0;
+	u32	v_addr0;
+};
+
 struct sun6i_isp_capture_state {
 	struct list_head		queue;
 	spinlock_t			lock; /* Queue and buffers lock. */
@@ -43,6 +65,11 @@ struct sun6i_isp_capture_state {
 };
 
 struct sun6i_isp_capture {
+	struct sun6i_isp_device		*isp_dev;
+	enum sun6i_isp_capture_id	id;
+	const struct sun6i_isp_capture_regs *regs;
+	const char			*name;
+
 	struct sun6i_isp_capture_state	state;
 
 	struct video_device		video_dev;
@@ -55,9 +82,9 @@ struct sun6i_isp_capture {
 
 /* Helpers */
 
-void sun6i_isp_capture_dimensions(struct sun6i_isp_device *isp_dev,
+void sun6i_isp_capture_dimensions(struct sun6i_isp_capture *capture,
 				  unsigned int *width, unsigned int *height);
-void sun6i_isp_capture_format(struct sun6i_isp_device *isp_dev,
+void sun6i_isp_capture_format(struct sun6i_isp_capture *capture,
 			      u32 *pixelformat);
 
 /* Format */
@@ -73,6 +100,7 @@ unsigned int sun6i_isp_capture_image_size(u32 pixelformat, unsigned int width,
 /* Capture */
 
 void sun6i_isp_capture_configure(struct sun6i_isp_device *isp_dev);
+void sun6i_isp_capture_rewind(struct sun6i_isp_device *isp_dev);
 
 /* State */
 
@@ -80,6 +108,8 @@ void sun6i_isp_capture_state_update(struct sun6i_isp_device *isp_dev,
 				    bool *update);
 void sun6i_isp_capture_state_complete(struct sun6i_isp_device *isp_dev);
 void sun6i_isp_capture_finish(struct sun6i_isp_device *isp_dev);
+
+bool sun6i_isp_capture_streaming(struct sun6i_isp_device *isp_dev);
 
 /* Capture */
 

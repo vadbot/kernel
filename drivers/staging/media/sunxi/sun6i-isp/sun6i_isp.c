@@ -93,12 +93,13 @@ void sun6i_isp_state_update(struct sun6i_isp_device *isp_dev, bool ready_hold)
 /* Pipeline */
 
 /*
- * Program everything the driver has to say and start the pipeline against it.
+ * Program everything the channels that are streaming now describe, and start
+ * the pipeline against it.
  *
  * The load buffer is filled first and handed over as a whole by the PARA_READY
  * that sun6i_isp_proc_start() sets, so the addresses and the configuration they
  * belong to reach the hardware together. state_update() therefore stages a
- * buffer but is told to leave PARA_READY alone.
+ * buffer for each channel but is told to leave PARA_READY alone.
  */
 int sun6i_isp_pipeline_start(struct sun6i_isp_device *isp_dev)
 {
@@ -109,6 +110,27 @@ int sun6i_isp_pipeline_start(struct sun6i_isp_device *isp_dev)
 	sun6i_isp_state_update(isp_dev, true);
 
 	return sun6i_isp_proc_start(isp_dev);
+}
+
+/*
+ * Apply a change to the set of streaming channels.
+ *
+ * Which register block each channel drives, and the size, format and addresses
+ * in it, are only honoured from the frontend start that latched them - see
+ * sun6i_isp_proc_start(). So a channel joining or leaving is applied by taking
+ * the pipeline down and bringing it back up around the new set.
+ *
+ * The buffers in flight go back to the head of their own queues first, so that
+ * the frame the hardware was part way through is written again from the top
+ * rather than handed to userspace torn.
+ */
+int sun6i_isp_pipeline_restart(struct sun6i_isp_device *isp_dev)
+{
+	sun6i_isp_proc_stop(isp_dev);
+
+	sun6i_isp_capture_rewind(isp_dev);
+
+	return sun6i_isp_pipeline_start(isp_dev);
 }
 
 /* Tables */
@@ -461,6 +483,7 @@ static int sun6i_isp_probe(struct platform_device *platform_dev)
 	platform_set_drvdata(platform_dev, isp_dev);
 
 	spin_lock_init(&isp_dev->state_lock);
+	mutex_init(&isp_dev->stream_lock);
 
 	ret = sun6i_isp_resources_setup(isp_dev, platform_dev);
 	if (ret)
@@ -513,6 +536,8 @@ error_tables:
 error_resources:
 	sun6i_isp_resources_cleanup(isp_dev);
 
+	mutex_destroy(&isp_dev->stream_lock);
+
 	return ret;
 }
 
@@ -526,6 +551,8 @@ static void sun6i_isp_remove(struct platform_device *platform_dev)
 	sun6i_isp_v4l2_cleanup(isp_dev);
 	sun6i_isp_tables_cleanup(isp_dev);
 	sun6i_isp_resources_cleanup(isp_dev);
+
+	mutex_destroy(&isp_dev->stream_lock);
 }
 
 /*

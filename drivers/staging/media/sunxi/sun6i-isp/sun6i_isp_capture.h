@@ -30,14 +30,13 @@ struct sun6i_isp_capture_format {
 	u8	output_format;
 };
 
-#undef current
 struct sun6i_isp_capture_state {
 	struct list_head		queue;
 	spinlock_t			lock; /* Queue and buffers lock. */
 
+	/* Staged in the load buffer, and latched by the hardware. */
 	struct sun6i_isp_buffer		*pending;
-	struct sun6i_isp_buffer		*current;
-	struct sun6i_isp_buffer		*complete;
+	struct sun6i_isp_buffer		*active;
 
 	unsigned int			sequence;
 	bool				streaming;

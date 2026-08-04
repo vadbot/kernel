@@ -389,6 +389,29 @@ static void sun6i_isp_params_configure_base(struct sun6i_isp_device *isp_dev)
 }
 
 /*
+ * Defect pixel correction. The mode lives in MODE rather than beside the
+ * thresholds, so that register is read back and only its one bit changed
+ * -- the input format and the histogram mode share it.
+ */
+static void
+sun6i_isp_params_configure_dpc(struct sun6i_isp_device *isp_dev,
+			       const struct sun6i_isp_params_config *config)
+{
+	const struct sun6i_isp_params_config_dpc *dpc = &config->dpc;
+	u32 value;
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_OTF_DC_CFG_REG,
+			     SUN6I_ISP_OTF_DC_CFG_TH_SLOPE(dpc->threshold_slope) |
+			     SUN6I_ISP_OTF_DC_CFG_MIN_TH(dpc->threshold_min) |
+			     SUN6I_ISP_OTF_DC_CFG_MAX_TH(dpc->threshold_max));
+
+	value = sun6i_isp_load_read(isp_dev, SUN6I_ISP_MODE_REG);
+	value &= ~SUN6I_ISP_MODE_OTF_DPC(1);
+	value |= SUN6I_ISP_MODE_OTF_DPC(dpc->mode);
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_MODE_REG, value);
+}
+
+/*
  * The demosaic. It has no enable bit of its own and runs whatever these
  * hold, which until now was whatever they powered up as -- a direction
  * threshold of zero. The vendor programs both.
@@ -478,7 +501,8 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 	if (!bayer)
 		modules &= ~(SUN6I_ISP_MODULE_BDNF | SUN6I_ISP_MODULE_BAYER |
 			     SUN6I_ISP_MODULE_RGB2RGB |
-			     SUN6I_ISP_MODULE_CFA | SUN6I_ISP_MODULE_WB);
+			     SUN6I_ISP_MODULE_CFA | SUN6I_ISP_MODULE_WB |
+			     SUN6I_ISP_MODULE_DPC);
 
 	/*
 	 * The bayer and YUV gain/offset are the same registers behind two
@@ -516,7 +540,7 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 	if (modules & SUN6I_ISP_MODULE_LSC)
 		sun6i_isp_params_configure_lsc(isp_dev, config);
 
-	if (modules & SUN6I_ISP_MODULE_DRC)
+	if (modules & (SUN6I_ISP_MODULE_DRC | SUN6I_ISP_MODULE_YUV_DRC))
 		sun6i_isp_params_configure_drc(isp_dev, config);
 
 	if (modules & SUN6I_ISP_MODULE_AE)
@@ -536,6 +560,9 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 
 	if (modules & SUN6I_ISP_MODULE_RGB2RGB)
 		sun6i_isp_params_configure_rgb2rgb(isp_dev, config);
+
+	if (modules & SUN6I_ISP_MODULE_DPC)
+		sun6i_isp_params_configure_dpc(isp_dev, config);
 
 	if (modules & SUN6I_ISP_MODULE_CFA)
 		sun6i_isp_params_configure_cfa(isp_dev, config);
@@ -597,6 +624,16 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 
 	if (modules & SUN6I_ISP_MODULE_WB)
 		value |= SUN6I_ISP_MODULE_EN_WB;
+
+	if (modules & SUN6I_ISP_MODULE_DPC)
+		value |= SUN6I_ISP_MODULE_EN_DPC_OTF;
+
+	/*
+	 * The second dynamic range compression, applied in the YUV domain
+	 * rather than the RGB one. It reads the same table as the first.
+	 */
+	if (modules & SUN6I_ISP_MODULE_YUV_DRC)
+		value |= SUN6I_ISP_MODULE_EN_YUV_DRC;
 
 	/* The demosaic has no enable bit; it is configuration only. */
 

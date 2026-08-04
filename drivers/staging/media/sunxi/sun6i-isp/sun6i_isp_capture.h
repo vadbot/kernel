@@ -80,9 +80,16 @@ struct sun6i_isp_capture {
 
 	struct v4l2_ctrl_handler	ctrl_handler;
 
+	/*
+	 * The format is what userspace is handed, so on a quarter turn it is
+	 * already the turned one. The geometry the channel itself writes is
+	 * this with the two swapped back - see
+	 * sun6i_isp_capture_source_dimensions().
+	 */
 	struct v4l2_format		format;
 	bool				mirror;
 	bool				flip;
+	unsigned int			rotation;
 };
 
 /* Helpers */
@@ -113,6 +120,10 @@ void sun6i_isp_capture_state_update(struct sun6i_isp_device *isp_dev,
 				    bool *update);
 void sun6i_isp_capture_state_complete(struct sun6i_isp_device *isp_dev);
 void sun6i_isp_capture_finish(struct sun6i_isp_device *isp_dev);
+
+/* There is one rotator, so at most one channel may be turning. */
+bool sun6i_isp_capture_rotation_taken(struct sun6i_isp_device *isp_dev,
+				      struct sun6i_isp_capture *except);
 
 bool sun6i_isp_capture_streaming(struct sun6i_isp_device *isp_dev);
 

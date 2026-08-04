@@ -154,8 +154,7 @@ static void sun6i_isp_proc_irq_enable(struct sun6i_isp_device *isp_dev)
 		     SUN6I_ISP_FE_INT_EN_START |
 		     SUN6I_ISP_FE_INT_EN_PARA_SAVE |
 		     SUN6I_ISP_FE_INT_EN_PARA_LOAD |
-		     SUN6I_ISP_FE_INT_EN_SRC0_FIFO |
-		     SUN6I_ISP_FE_INT_EN_ROT_FINISH);
+		     SUN6I_ISP_FE_INT_EN_SRC0_FIFO);
 }
 
 static void sun6i_isp_proc_irq_disable(struct sun6i_isp_device *isp_dev)

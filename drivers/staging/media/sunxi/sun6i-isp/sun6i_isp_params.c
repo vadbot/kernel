@@ -381,8 +381,14 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 		sun6i_isp_params_configure_rgb2rgb(isp_dev, config);
 
 	value = sun6i_isp_load_read(isp_dev, SUN6I_ISP_MODULE_EN_REG);
-	/* Clear all modules but keep input configuration. */
-	value &= SUN6I_ISP_MODULE_EN_SRC0 | SUN6I_ISP_MODULE_EN_SRC1;
+	/*
+	 * Clear all modules but keep input configuration. The rotator enable
+	 * lives in this register too and belongs to the capture side, which
+	 * programmed it at stream start: it is not a tuning module and a
+	 * params buffer arriving mid-stream must not turn it off.
+	 */
+	value &= SUN6I_ISP_MODULE_EN_SRC0 | SUN6I_ISP_MODULE_EN_SRC1 |
+		 SUN6I_ISP_MODULE_EN_ROT;
 
 	if (modules & SUN6I_ISP_MODULE_BDNF)
 		value |= SUN6I_ISP_MODULE_EN_BDNF;

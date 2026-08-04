@@ -101,6 +101,26 @@ static const struct sun6i_isp_capture_format sun6i_isp_capture_formats[] = {
 		.pixelformat		= V4L2_PIX_FMT_NV21,
 		.output_format		= SUN6I_ISP_OUTPUT_FMT_YVU420SP,
 	},
+	{
+		.pixelformat		= V4L2_PIX_FMT_NV16,
+		.output_format		= SUN6I_ISP_OUTPUT_FMT_YUV422SP,
+	},
+	{
+		.pixelformat		= V4L2_PIX_FMT_NV61,
+		.output_format		= SUN6I_ISP_OUTPUT_FMT_YVU422SP,
+	},
+	{
+		.pixelformat		= V4L2_PIX_FMT_YUV420,
+		.output_format		= SUN6I_ISP_OUTPUT_FMT_YUV420P,
+	},
+	{
+		.pixelformat		= V4L2_PIX_FMT_YVU420,
+		.output_format		= SUN6I_ISP_OUTPUT_FMT_YVU420P,
+	},
+	{
+		.pixelformat		= V4L2_PIX_FMT_YUV422P,
+		.output_format		= SUN6I_ISP_OUTPUT_FMT_YUV422P,
+	},
 };
 
 const struct sun6i_isp_capture_format *

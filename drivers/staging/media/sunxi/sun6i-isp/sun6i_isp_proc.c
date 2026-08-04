@@ -4,6 +4,7 @@
  * Author: Paul Kocialkowski <paul.kocialkowski@bootlin.com>
  */
 
+#include <linux/interrupt.h>
 #include <linux/pm_runtime.h>
 #include <linux/regmap.h>
 #include <media/v4l2-device.h>
@@ -204,14 +205,81 @@ static void sun6i_isp_proc_enable(struct sun6i_isp_device *isp_dev,
 static void sun6i_isp_proc_disable(struct sun6i_isp_device *isp_dev)
 {
 	struct regmap *regmap = isp_dev->regmap;
+	u32 value;
 
 	/* Frontend */
 
 	regmap_write(regmap, SUN6I_ISP_FE_CTRL_REG, 0);
 	regmap_write(regmap, SUN6I_ISP_FE_CFG_REG, 0);
+
+	/*
+	 * Read back, so that the frontend has really let go before the caller
+	 * acts on it being stopped - the buffers are handed back to userspace
+	 * right after this, and a posted write would let a frame still on its
+	 * way out to memory race the pages being freed.
+	 */
+	regmap_read(regmap, SUN6I_ISP_FE_CFG_REG, &value);
+
+	/*
+	 * Masking the interrupt, which the caller has done by now, does not
+	 * wait for a handler already running on another CPU, and that handler
+	 * completes buffers and stages new ones. The line is shared with the
+	 * CSI on some variants, so this waits for the handler to finish rather
+	 * than disabling the interrupt and stopping the other user with it.
+	 */
+	synchronize_irq(isp_dev->irq);
 }
 
-static void sun6i_isp_proc_configure(struct sun6i_isp_device *isp_dev)
+/*
+ * Start and stop the pipeline, source included.
+ *
+ * Kept apart from .s_stream() so that there is one sequence for bringing the
+ * hardware up and one for taking it down, rather than a copy of each inlined
+ * into the sub-device callback.
+ */
+int sun6i_isp_proc_start(struct sun6i_isp_device *isp_dev)
+{
+	struct sun6i_isp_proc *proc = &isp_dev->proc;
+	int ret;
+
+	if (WARN_ON(!proc->source_active))
+		return -EINVAL;
+
+	/*
+	 * The table addresses are plain registers rather than load buffer
+	 * entries, and the hardware does not keep them across a frontend stop.
+	 * A start that runs without them fetches its parameters from nowhere.
+	 */
+	sun6i_isp_tables_configure(isp_dev);
+
+	sun6i_isp_proc_irq_clear(isp_dev);
+	sun6i_isp_proc_irq_enable(isp_dev);
+
+	/* This sets PARA_READY, so the whole load buffer goes in at once. */
+	sun6i_isp_proc_enable(isp_dev, proc->source_active);
+
+	/* The source is started last, once there is something to receive it. */
+	ret = v4l2_subdev_call(proc->source_subdev_active, video, s_stream, 1);
+	if (ret && ret != -ENOIOCTLCMD) {
+		dev_err(isp_dev->dev, "failed to start the source: %d\n", ret);
+		return ret;
+	}
+
+	return 0;
+}
+
+void sun6i_isp_proc_stop(struct sun6i_isp_device *isp_dev)
+{
+	struct sun6i_isp_proc *proc = &isp_dev->proc;
+
+	sun6i_isp_proc_irq_disable(isp_dev);
+
+	v4l2_subdev_call(proc->source_subdev_active, video, s_stream, 0);
+
+	sun6i_isp_proc_disable(isp_dev);
+}
+
+void sun6i_isp_proc_configure(struct sun6i_isp_device *isp_dev)
 {
 	struct v4l2_mbus_framefmt *mbus_format = &isp_dev->proc.mbus_format;
 	const struct sun6i_isp_proc_format *format;
@@ -266,50 +334,32 @@ static int sun6i_isp_proc_s_stream(struct v4l2_subdev *subdev, int on)
 		source = &proc->source_csi1;
 
 	if (!on) {
-		sun6i_isp_proc_irq_disable(isp_dev);
-		v4l2_subdev_call(source_subdev, video, s_stream, 0);
-		ret = 0;
-		goto disable;
-	}
+		sun6i_isp_proc_stop(isp_dev);
 
-	/* PM */
+		proc->source_active = NULL;
+		proc->source_subdev_active = NULL;
+
+		pm_runtime_put(dev);
+
+		return 0;
+	}
 
 	ret = pm_runtime_resume_and_get(dev);
 	if (ret < 0)
 		return ret;
 
-	/* Clear */
+	proc->source_active = source;
+	proc->source_subdev_active = source_subdev;
 
-	sun6i_isp_proc_irq_clear(isp_dev);
+	ret = sun6i_isp_pipeline_start(isp_dev);
+	if (ret) {
+		sun6i_isp_proc_stop(isp_dev);
 
-	/* Configure */
+		proc->source_active = NULL;
+		proc->source_subdev_active = NULL;
 
-	sun6i_isp_tables_configure(isp_dev);
-	sun6i_isp_params_configure(isp_dev);
-	sun6i_isp_proc_configure(isp_dev);
-	sun6i_isp_capture_configure(isp_dev);
-
-	/* State Update */
-
-	sun6i_isp_state_update(isp_dev, true);
-
-	/* Enable */
-
-	sun6i_isp_proc_irq_enable(isp_dev);
-	sun6i_isp_proc_enable(isp_dev, source);
-
-	ret = v4l2_subdev_call(source_subdev, video, s_stream, 1);
-	if (ret && ret != -ENOIOCTLCMD) {
-		sun6i_isp_proc_irq_disable(isp_dev);
-		goto disable;
+		pm_runtime_put(dev);
 	}
-
-	return 0;
-
-disable:
-	sun6i_isp_proc_disable(isp_dev);
-
-	pm_runtime_put(dev);
 
 	return ret;
 }

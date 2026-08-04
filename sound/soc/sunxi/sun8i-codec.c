@@ -1791,19 +1791,6 @@ static int sun8i_codec_enable_jack_detect(struct snd_soc_component *component,
 	regmap_write(scodec->regmap, SUN8I_HMIC_CTRL1, variant->hmic_ctrl1);
 	regmap_write(scodec->regmap, SUN8I_HMIC_CTRL2, variant->hmic_ctrl2);
 
-	/*
-	 * When the plug sensing is the HBIAS current itself, the bias
-	 * stays armed for as long as detection runs; in the
-	 * load-controlled mode it draws nothing from an empty jack.
-	 */
-	if (variant->hbias_sense) {
-		struct snd_soc_dapm_context *dapm =
-			snd_soc_card_to_dapm(component->card);
-
-		snd_soc_dapm_force_enable_pin(dapm, "HBIAS");
-		snd_soc_dapm_sync(dapm);
-	}
-
 	/* Do not discard any MDATA, enable user written MDATA threshold. */
 	regmap_write(scodec->regmap, SUN8I_HMIC_STS, 0);
 
@@ -1844,14 +1831,6 @@ static void sun8i_codec_disable_jack_detect(struct snd_soc_component *component)
 			  BIT(SUN8I_HMIC_CTRL1_JACK_IN_IRQ_EN) |
 			  BIT(SUN8I_HMIC_CTRL1_HMIC_KEYUP_IRQ_EN) |
 			  BIT(SUN8I_HMIC_CTRL1_HMIC_DATA_IRQ_EN));
-
-	if (scodec->quirks->jack->hbias_sense) {
-		struct snd_soc_dapm_context *dapm =
-			snd_soc_card_to_dapm(component->card);
-
-		snd_soc_dapm_disable_pin(dapm, "HBIAS");
-		snd_soc_dapm_sync(dapm);
-	}
 
 	scodec->jack = NULL;
 }

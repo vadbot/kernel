@@ -75,6 +75,7 @@ struct sun6i_isp_device {
 	struct clk			*clock_mod;
 	struct clk			*clock_ram;
 	struct reset_control		*reset;
+	int				irq;
 
 	spinlock_t			state_lock; /* State helpers lock. */
 };
@@ -92,6 +93,10 @@ u32 sun6i_isp_load_read(struct sun6i_isp_device *isp_dev, u32 offset);
 void sun6i_isp_load_write(struct sun6i_isp_device *isp_dev, u32 offset,
 			  u32 value);
 u32 sun6i_isp_address_value(dma_addr_t address);
+
+/* Pipeline */
+
+int sun6i_isp_pipeline_start(struct sun6i_isp_device *isp_dev);
 
 /* State */
 

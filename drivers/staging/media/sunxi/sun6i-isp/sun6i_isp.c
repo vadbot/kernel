@@ -90,6 +90,27 @@ void sun6i_isp_state_update(struct sun6i_isp_device *isp_dev, bool ready_hold)
 	spin_unlock_irqrestore(&isp_dev->state_lock, flags);
 }
 
+/* Pipeline */
+
+/*
+ * Program everything the driver has to say and start the pipeline against it.
+ *
+ * The load buffer is filled first and handed over as a whole by the PARA_READY
+ * that sun6i_isp_proc_start() sets, so the addresses and the configuration they
+ * belong to reach the hardware together. state_update() therefore stages a
+ * buffer but is told to leave PARA_READY alone.
+ */
+int sun6i_isp_pipeline_start(struct sun6i_isp_device *isp_dev)
+{
+	sun6i_isp_params_configure(isp_dev);
+	sun6i_isp_proc_configure(isp_dev);
+	sun6i_isp_capture_configure(isp_dev);
+
+	sun6i_isp_state_update(isp_dev, true);
+
+	return sun6i_isp_proc_start(isp_dev);
+}
+
 /* Tables */
 
 static int sun6i_isp_table_setup(struct sun6i_isp_device *isp_dev,
@@ -397,6 +418,9 @@ static int sun6i_isp_resources_setup(struct sun6i_isp_device *isp_dev,
 		dev_err(dev, "failed to request interrupt\n");
 		goto error_clock_rate_exclusive;
 	}
+
+	/* Kept for synchronize_irq() when the pipeline is taken down. */
+	isp_dev->irq = irq;
 
 	/* Runtime PM */
 

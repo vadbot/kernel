@@ -1555,6 +1555,17 @@ static void sun8i_codec_set_button_irqs(struct sun8i_codec *scodec,
 	int irq_mask = BIT(SUN8I_HMIC_CTRL1_HMIC_DATA_IRQ_EN) |
 		       BIT(SUN8I_HMIC_CTRL1_HMIC_KEYUP_IRQ_EN);
 
+	/*
+	 * The pending bits latch regardless of the enable bits, and the
+	 * insertion transient crosses the key threshold on its way -
+	 * clear the leftovers before arming, or the interrupt fires a
+	 * phantom key event the moment it is enabled.
+	 */
+	if (enable)
+		regmap_write(scodec->regmap, SUN8I_HMIC_STS,
+			     BIT(SUN8I_HMIC_STS_HMIC_KEYUP_IRQ_ST) |
+			     BIT(SUN8I_HMIC_STS_HMIC_DATA_IRQ_ST));
+
 	regmap_update_bits(scodec->regmap, SUN8I_HMIC_CTRL1,
 			   irq_mask, enable ? irq_mask : 0);
 }
@@ -1791,8 +1802,15 @@ static int sun8i_codec_enable_jack_detect(struct snd_soc_component *component,
 	regmap_write(scodec->regmap, SUN8I_HMIC_CTRL1, variant->hmic_ctrl1);
 	regmap_write(scodec->regmap, SUN8I_HMIC_CTRL2, variant->hmic_ctrl2);
 
-	/* Do not discard any MDATA, enable user written MDATA threshold. */
-	regmap_write(scodec->regmap, SUN8I_HMIC_STS, 0);
+	/*
+	 * Do not discard any MDATA, enable user written MDATA threshold,
+	 * and clear plug pendings latched while nobody was listening, so
+	 * that requesting the IRQ does not replay stale events.
+	 */
+	regmap_write(scodec->regmap, SUN8I_HMIC_STS,
+		     BIT(SUN8I_HMIC_STS_JACK_OUT_IRQ_ST) |
+		     BIT(SUN8I_HMIC_STS_JACK_IN_IRQ_ST) |
+		     BIT(SUN8I_HMIC_STS_HMIC_DATA_IRQ_ST));
 
 	regmap_set_bits(scodec->regmap, SUN8I_HMIC_CTRL1,
 			BIT(SUN8I_HMIC_CTRL1_JACK_OUT_IRQ_EN) |

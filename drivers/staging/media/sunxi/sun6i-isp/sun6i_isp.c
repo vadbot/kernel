@@ -5,6 +5,7 @@
  */
 
 #include <linux/clk.h>
+#include <linux/debugfs.h>
 #include <linux/dma-mapping.h>
 #include <linux/err.h>
 #include <linux/interrupt.h>
@@ -14,6 +15,7 @@
 #include <linux/pm_runtime.h>
 #include <linux/regmap.h>
 #include <linux/reset.h>
+#include <linux/seq_file.h>
 #include <media/v4l2-device.h>
 #include <media/v4l2-mc.h>
 
@@ -28,6 +30,18 @@
 u32 sun6i_isp_load_read(struct sun6i_isp_device *isp_dev, u32 offset)
 {
 	u32 *data = (u32 *)(isp_dev->tables.load.data + offset);
+
+	return *data;
+}
+
+/*
+ * The counterpart of the load buffer: the hardware writes the register file
+ * it is running back here at each sync, so this is what it took, where the
+ * load buffer is only what it was offered.
+ */
+u32 sun6i_isp_save_read(struct sun6i_isp_device *isp_dev, u32 offset)
+{
+	u32 *data = (u32 *)(isp_dev->tables.save.data + offset);
 
 	return *data;
 }
@@ -234,6 +248,88 @@ static const struct media_device_ops sun6i_isp_media_ops = {
 };
 
 /* V4L2 */
+
+/* Debugfs */
+
+/*
+ * The hardware keeps its own account of itself: at every parameter sync it
+ * writes the register file it is actually running to the save region, the
+ * same layout as the load buffer the driver stages into. Reading the two
+ * side by side is the only way to tell a register the driver got wrong
+ * from one the hardware declined to take, which is a distinction guesswork
+ * cannot make and which the whole of this block's behaviour turns on.
+ */
+static const struct {
+	const char	*name;
+	unsigned int	offset;
+} sun6i_isp_debugfs_registers[] = {
+	{ "module_en",	SUN6I_ISP_MODULE_EN_REG },
+	{ "mode",	SUN6I_ISP_MODE_REG },
+	{ "in_cfg",	SUN6I_ISP_IN_CFG_REG },
+	{ "ob_size",	SUN6I_ISP_OB_SIZE_REG },
+	{ "ob_valid",	SUN6I_ISP_OB_VALID_REG },
+	{ "bayer_gain0", SUN6I_ISP_BAYER_GAIN0_REG },
+	{ "bayer_gain1", SUN6I_ISP_BAYER_GAIN1_REG },
+	{ "wb_gain0",	SUN6I_ISP_WB_GAIN0_REG },
+	{ "wb_gain1",	SUN6I_ISP_WB_GAIN1_REG },
+	{ "lsc_cfg",	SUN6I_ISP_LSC_CFG_REG },
+	{ "cfa_cfg0",	SUN6I_ISP_CFA_CFG0_REG },
+	{ "cfa_cfg1",	SUN6I_ISP_CFA_CFG1_REG },
+	{ "sap_cfg",	SUN6I_ISP_SAP_CFG_REG },
+	{ "contrast_cfg", SUN6I_ISP_CONTRAST_CFG_REG },
+	{ "saturation_cfg", SUN6I_ISP_SATURATION_CFG_REG },
+	{ "cnr",	SUN6I_ISP_CNR_REG },
+	{ "mch_cfg",	SUN6I_ISP_MCH_CFG_REG },
+	{ "sch_cfg",	SUN6I_ISP_SCH_CFG_REG },
+};
+
+static int sun6i_isp_debugfs_registers_show(struct seq_file *seq, void *data)
+{
+	struct sun6i_isp_device *isp_dev = seq->private;
+	unsigned int i;
+	u32 value;
+
+	/*
+	 * FE_CTRL is the one live register here; everything else is read out
+	 * of the two DRAM buffers, which are just memory and always safe.
+	 * Skip it rather than touch the bus while the device is suspended.
+	 */
+	if (pm_runtime_get_if_in_use(isp_dev->dev) > 0) {
+		regmap_read(isp_dev->regmap, SUN6I_ISP_FE_CTRL_REG, &value);
+		seq_printf(seq, "fe_ctrl %08x\n\n", value);
+		pm_runtime_put(isp_dev->dev);
+	} else {
+		seq_puts(seq, "fe_ctrl (device suspended)\n\n");
+	}
+
+	seq_printf(seq, "%-16s %8s %8s\n", "register", "staged", "running");
+
+	for (i = 0; i < ARRAY_SIZE(sun6i_isp_debugfs_registers); i++) {
+		u32 offset = sun6i_isp_debugfs_registers[i].offset;
+
+		seq_printf(seq, "%-16s %08x %08x\n",
+			   sun6i_isp_debugfs_registers[i].name,
+			   sun6i_isp_load_read(isp_dev, offset),
+			   sun6i_isp_save_read(isp_dev, offset));
+	}
+
+	return 0;
+}
+DEFINE_SHOW_ATTRIBUTE(sun6i_isp_debugfs_registers);
+
+static void sun6i_isp_debugfs_setup(struct sun6i_isp_device *isp_dev)
+{
+	isp_dev->debugfs = debugfs_create_dir(SUN6I_ISP_NAME, NULL);
+
+	debugfs_create_file("registers", 0444, isp_dev->debugfs, isp_dev,
+			    &sun6i_isp_debugfs_registers_fops);
+}
+
+static void sun6i_isp_debugfs_cleanup(struct sun6i_isp_device *isp_dev)
+{
+	debugfs_remove_recursive(isp_dev->debugfs);
+	isp_dev->debugfs = NULL;
+}
 
 static int sun6i_isp_v4l2_setup(struct sun6i_isp_device *isp_dev)
 {
@@ -579,6 +675,8 @@ static int sun6i_isp_probe(struct platform_device *platform_dev)
 		goto error_stats;
 	}
 
+	sun6i_isp_debugfs_setup(isp_dev);
+
 	return 0;
 
 error_stats:
@@ -608,6 +706,7 @@ static void sun6i_isp_remove(struct platform_device *platform_dev)
 {
 	struct sun6i_isp_device *isp_dev = platform_get_drvdata(platform_dev);
 
+	sun6i_isp_debugfs_cleanup(isp_dev);
 	sun6i_isp_params_cleanup(isp_dev);
 	sun6i_isp_stats_cleanup(isp_dev);
 	sun6i_isp_capture_cleanup(isp_dev);

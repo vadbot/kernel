@@ -361,6 +361,17 @@
 #define SUN6I_ISP_LSC_CFG_CENTER_Y(v)		(((v) << 13) & GENMASK(25, 13))
 #define SUN6I_ISP_LSC_CFG_SCALE(v)		(((v) << 26) & GENMASK(30, 26))
 
+/* Demosaic */
+
+/*
+ * Not programmed: the demosaic runs on whatever these hold and produces a
+ * correct picture with them left alone. Defined so that the register view
+ * can show what that is.
+ */
+#define SUN6I_ISP_CFA_CFG0_REG			0x154
+#define SUN6I_ISP_CFA_CFG1_REG			0x158
+#define SUN6I_ISP_CFA_TEX_REG			0x15c
+
 /* CNR */
 
 #define SUN6I_ISP_CNR_REG			0x14c

@@ -26,6 +26,8 @@
 #define SUN6I_ISP_MODULE_HIST			(1U << 13)
 #define SUN6I_ISP_MODULE_AWB			(1U << 14)
 #define SUN6I_ISP_MODULE_AFS			(1U << 15)
+#define SUN6I_ISP_MODULE_CFA			(1U << 16)
+#define SUN6I_ISP_MODULE_WB			(1U << 17)
 
 struct sun6i_isp_params_config_bayer {
 	__u16	offset_r;
@@ -165,6 +167,31 @@ struct sun6i_isp_params_config_afs {
 	__u8	anti_flicker;
 };
 
+/*
+ * Demosaic. The threshold decides how strongly the interpolation commits
+ * to an edge direction; the minimum is a floor applied to the channels,
+ * and the hardware writes its own measurement back over the same bits, so
+ * reading these registers returns a level rather than what was written.
+ */
+struct sun6i_isp_params_config_cfa {
+	__u16	direction_threshold;
+	__u16	min_rgb;
+};
+
+/*
+ * White balance correction, as opposed to the measurement in awb. Gains
+ * are 1.8 fixed point, so 256 is unity, and the clip is the ceiling the
+ * result is held to.
+ */
+struct sun6i_isp_params_config_wb {
+	__u16	gain_r;
+	__u16	gain_gr;
+	__u16	gain_gb;
+	__u16	gain_b;
+
+	__u16	clip;
+};
+
 struct sun6i_isp_params_config {
 	__u32					modules_used;
 
@@ -184,6 +211,8 @@ struct sun6i_isp_params_config {
 	struct sun6i_isp_params_config_hist	hist;
 	struct sun6i_isp_params_config_awb	awb;
 	struct sun6i_isp_params_config_afs	afs;
+	struct sun6i_isp_params_config_cfa	cfa;
+	struct sun6i_isp_params_config_wb	wb;
 };
 
 /*

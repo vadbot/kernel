@@ -388,6 +388,51 @@ static void sun6i_isp_params_configure_base(struct sun6i_isp_device *isp_dev)
 	sun6i_isp_params_configure_wb(isp_dev);
 }
 
+/*
+ * The demosaic. It has no enable bit of its own and runs whatever these
+ * hold, which until now was whatever they powered up as -- a direction
+ * threshold of zero. The vendor programs both.
+ */
+static void
+sun6i_isp_params_configure_cfa(struct sun6i_isp_device *isp_dev,
+			       const struct sun6i_isp_params_config *config)
+{
+	const struct sun6i_isp_params_config_cfa *cfa = &config->cfa;
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_CFA_CFG0_REG,
+			     SUN6I_ISP_CFA_CFG0_DIR_TH(cfa->direction_threshold) |
+			     SUN6I_ISP_CFA_CFG0_MIN_RGB(cfa->min_rgb));
+
+	/* the same minimum again, in both halves of the second register */
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_CFA_CFG1_REG,
+			     SUN6I_ISP_CFA_CFG1_MIN_RGB_LOW(cfa->min_rgb) |
+			     SUN6I_ISP_CFA_CFG1_MIN_RGB_HIGH(cfa->min_rgb));
+}
+
+/*
+ * White balance correction. sun6i_isp_params_configure_wb() below sets the
+ * unity gains that the pipeline needs to produce anything at all; this is
+ * the module a parameters buffer can steer, and unlike that one it also
+ * turns the block on.
+ */
+static void
+sun6i_isp_params_configure_wb_gains(struct sun6i_isp_device *isp_dev,
+				    const struct sun6i_isp_params_config *config)
+{
+	const struct sun6i_isp_params_config_wb *wb = &config->wb;
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_WB_GAIN0_REG,
+			     SUN6I_ISP_WB_GAIN0_R(wb->gain_r) |
+			     SUN6I_ISP_WB_GAIN0_GR(wb->gain_gr));
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_WB_GAIN1_REG,
+			     SUN6I_ISP_WB_GAIN1_GB(wb->gain_gb) |
+			     SUN6I_ISP_WB_GAIN1_B(wb->gain_b));
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_WB_CFG_REG,
+			     SUN6I_ISP_WB_CFG_CLIP(wb->clip));
+}
+
 static void
 sun6i_isp_params_configure_bdnf(struct sun6i_isp_device *isp_dev,
 				const struct sun6i_isp_params_config *config)
@@ -432,7 +477,8 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 
 	if (!bayer)
 		modules &= ~(SUN6I_ISP_MODULE_BDNF | SUN6I_ISP_MODULE_BAYER |
-			     SUN6I_ISP_MODULE_RGB2RGB);
+			     SUN6I_ISP_MODULE_RGB2RGB |
+			     SUN6I_ISP_MODULE_CFA | SUN6I_ISP_MODULE_WB);
 
 	/*
 	 * The bayer and YUV gain/offset are the same registers behind two
@@ -491,6 +537,12 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 	if (modules & SUN6I_ISP_MODULE_RGB2RGB)
 		sun6i_isp_params_configure_rgb2rgb(isp_dev, config);
 
+	if (modules & SUN6I_ISP_MODULE_CFA)
+		sun6i_isp_params_configure_cfa(isp_dev, config);
+
+	if (modules & SUN6I_ISP_MODULE_WB)
+		sun6i_isp_params_configure_wb_gains(isp_dev, config);
+
 	value = sun6i_isp_load_read(isp_dev, SUN6I_ISP_MODULE_EN_REG);
 	/*
 	 * Clear all modules but keep input configuration. The rotator enable
@@ -542,6 +594,11 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 
 	if (modules & SUN6I_ISP_MODULE_RGB2RGB)
 		value |= SUN6I_ISP_MODULE_EN_RGB2RGB;
+
+	if (modules & SUN6I_ISP_MODULE_WB)
+		value |= SUN6I_ISP_MODULE_EN_WB;
+
+	/* The demosaic has no enable bit; it is configuration only. */
 
 	/* Bayer stage is always enabled. */
 

@@ -138,9 +138,17 @@ struct sun6i_isp_params_config_drc {
  * HandleAeStat() divides each zone by the width times the height read
  * back out of the hardware's own saved AE_SIZE.
  *
- * The exposure zone covers width by height/2 pixels, again measured:
- * the sum is 254 * width * height / 2 to the pixel on a white field,
- * for every width from 64 to 384.
+ * A zone spans width by height pixels of the frame but only counts
+ * width by height/2 of them, sampling every other line: the sum is
+ * 254 * width * height / 2 to the pixel on a white field, for every
+ * width from 64 to 384.
+ *
+ * The grid therefore reaches horz_num * width by vert_num * height, and
+ * that has to fit the sensor. Tiling 1600 by 1200 with an 8 by 8 grid
+ * means 200 by 150, which gives all 64 zones at 15000 pixels. Ask for
+ * 200 by 300 instead and the grid wants 2400 lines, so only the four
+ * rows that fit are written and the rest of the array keeps whatever it
+ * held before -- the hardware reports no error for this.
  */
 struct sun6i_isp_params_config_h3a_window {
 	__u8	horz_num;

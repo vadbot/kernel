@@ -306,11 +306,16 @@ struct sun6i_isp_stats_afs {
  *
  * The array is sized for the region the hardware is given, but only the
  * first 32 records are populated on the A83T; the rest are zeroed, so
- * the vendor's own count test rejects them. The populated records form
- * a grid eight columns wide whose cell size follows the programmed
- * window, exactly, up to a window 384 pixels wide -- beyond that the
- * relation breaks down and is not yet understood, so treat a wide
- * window's numbers as unreliable rather than as a measurement.
+ * the vendor's own count test rejects them. Those 32 are sixteen
+ * columns by two rows.
+ *
+ * The window here is not the region measured. It gives the size of one
+ * cell, and the grid of 16 by 12 cells is what spans the frame, so the
+ * measured extent is four times the width by six times the height. A
+ * window larger than a quarter of the frame width or a sixth of its
+ * height therefore runs the grid off the frame and the counts stop
+ * meaning anything -- 400 by 200 against a 1600 by 1200 sensor. Nothing
+ * range-checks this.
  */
 struct sun6i_isp_stats_awb_window {
 	__u32	sum[3];

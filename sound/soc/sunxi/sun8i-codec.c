@@ -1788,6 +1788,7 @@ static int sun8i_codec_enable_jack_detect(struct snd_soc_component *component,
 	struct sun8i_codec *scodec = snd_soc_component_get_drvdata(component);
 	const struct sun8i_codec_jack_variant *variant = scodec->quirks->jack;
 	struct platform_device *pdev = to_platform_device(component->dev);
+	unsigned int mdata;
 	int ret;
 
 	if (!variant)
@@ -1822,6 +1823,33 @@ static int sun8i_codec_enable_jack_detect(struct snd_soc_component *component,
 					dev_name(&pdev->dev), scodec);
 	if (ret)
 		return ret;
+
+	/*
+	 * An accessory inserted before boot latched its plug-in while
+	 * nobody was listening, and the clearing above just erased it.
+	 * Where the bias current IS the plug sensor it is armed
+	 * statically, so the sense data still shows the accessory: kick
+	 * the state machine as if the plug-in interrupt had fired.
+	 *
+	 * ONLY THERE. Where the bias is switched on per detection - the
+	 * A64 - nothing is driving the microphone pin at this point, so
+	 * HMIC_DATA is not a measurement of anything: on a PinePhone
+	 * with an EMPTY socket it reads above that variant's own
+	 * headset threshold, and the phone then routed calls into a
+	 * headset that was not there, until someone plugged one in and
+	 * pulled it out again. On those variants the plug-in interrupt
+	 * arrives when the detection powers up, which is what this ever
+	 * relied on.
+	 */
+	regmap_read(scodec->regmap, SUN8I_HMIC_STS, &mdata);
+	mdata = (mdata & SUN8I_HMIC_STS_HMIC_DATA_MASK) >>
+		SUN8I_HMIC_STS_HMIC_DATA;
+	if (variant->hbias_sense && mdata) {
+		scoped_guard(mutex, &scodec->jack_mutex)
+			scodec->last_hmic_irq = SUN8I_HMIC_STS_JACK_IN_IRQ_ST;
+		mod_delayed_work(system_power_efficient_wq, &scodec->jack_work,
+				 msecs_to_jiffies(100));
+	}
 
 	if (jack->jack->type & SND_JACK_MICROPHONE) {
 		snd_jack_set_key(jack->jack, SND_JACK_BTN_0, KEY_PLAYPAUSE);

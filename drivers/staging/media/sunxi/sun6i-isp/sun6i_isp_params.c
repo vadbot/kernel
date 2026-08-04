@@ -539,7 +539,8 @@ void sun6i_isp_params_state_complete(struct sun6i_isp_device *isp_dev)
 	vb2_buffer->timestamp = ktime_get_ns();
 
 	/* Parameters will be applied starting from the next frame. */
-	isp_buffer->v4l2_buffer.sequence = isp_dev->capture.state.sequence + 1;
+	isp_buffer->v4l2_buffer.sequence =
+		isp_dev->captures[SUN6I_ISP_CAPTURE_MAIN].state.sequence + 1;
 
 	vb2_buffer_done(vb2_buffer, VB2_BUF_STATE_DONE);
 
@@ -595,7 +596,7 @@ static void sun6i_isp_params_buffer_queue(struct vb2_buffer *vb2_buffer)
 	struct vb2_v4l2_buffer *v4l2_buffer = to_vb2_v4l2_buffer(vb2_buffer);
 	struct sun6i_isp_buffer *isp_buffer =
 		container_of(v4l2_buffer, struct sun6i_isp_buffer, v4l2_buffer);
-	bool capture_streaming = isp_dev->capture.state.streaming;
+	bool capture_streaming = sun6i_isp_capture_streaming(isp_dev);
 	unsigned long flags;
 
 	spin_lock_irqsave(&state->lock, flags);
@@ -611,7 +612,7 @@ static int sun6i_isp_params_start_streaming(struct vb2_queue *queue,
 {
 	struct sun6i_isp_device *isp_dev = vb2_get_drv_priv(queue);
 	struct sun6i_isp_params_state *state = &isp_dev->params.state;
-	bool capture_streaming = isp_dev->capture.state.streaming;
+	bool capture_streaming = sun6i_isp_capture_streaming(isp_dev);
 
 	state->streaming = true;
 

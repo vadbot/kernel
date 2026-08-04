@@ -65,10 +65,34 @@ void sun6i_isp_load_write(struct sun6i_isp_device *isp_dev, u32 offset,
  * - state complete: to indicate that the state update was applied.
  */
 
+/*
+ * The request bits are edges, not levels. Nothing in the hardware clears
+ * them once a request has been served, so a driver that only ever sets
+ * them leaves them high and the next request never becomes a transition.
+ * Clear them here, against the value about to be written, so that setting
+ * them below is always a rising edge.
+ */
+static void sun6i_isp_state_arm(struct sun6i_isp_device *isp_dev)
+{
+	struct regmap *regmap = isp_dev->regmap;
+	u32 value;
+
+	regmap_read(regmap, SUN6I_ISP_FE_CTRL_REG, &value);
+	value &= ~(SUN6I_ISP_FE_CTRL_PARA_READY |
+		   SUN6I_ISP_FE_CTRL_LUT_UPDATE |
+		   SUN6I_ISP_FE_CTRL_LENS_UPDATE |
+		   SUN6I_ISP_FE_CTRL_GAMMA_UPDATE |
+		   SUN6I_ISP_FE_CTRL_DRC_UPDATE |
+		   SUN6I_ISP_FE_CTRL_DISC_UPDATE);
+	regmap_write(regmap, SUN6I_ISP_FE_CTRL_REG, value);
+}
+
 static void sun6i_isp_state_ready(struct sun6i_isp_device *isp_dev)
 {
 	struct regmap *regmap = isp_dev->regmap;
 	u32 value;
+
+	sun6i_isp_state_arm(isp_dev);
 
 	regmap_read(regmap, SUN6I_ISP_FE_CTRL_REG, &value);
 	value |= SUN6I_ISP_FE_CTRL_PARA_READY;

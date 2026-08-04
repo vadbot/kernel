@@ -33,6 +33,17 @@
 #define SUN6I_ISP_STATS_AFS_OFFSET	0xf00
 #define SUN6I_ISP_STATS_AWB_OFFSET	0x1100
 
+/*
+ * The white balance region is allocated 0x1000, which would be 256 window
+ * records, but the hardware only ever writes the first 0x200 of it. Copying
+ * the whole region hands userspace 224 records of whatever the buffer held
+ * before, and a reader that sums the array gets a number with no relation to
+ * the frame. Measured on a solid white field: records 0 to 31 all satisfy
+ * sum == 254 * count, and record 32 onwards does not, at every window
+ * geometry tried.
+ */
+#define SUN6I_ISP_STATS_AWB_SIZE	0x200
+
 /* Stats */
 
 static void sun6i_isp_stats_buffer_fill(struct sun6i_isp_device *isp_dev,
@@ -74,7 +85,7 @@ static void sun6i_isp_stats_buffer_fill(struct sun6i_isp_device *isp_dev,
 
 	if (modules & SUN6I_ISP_MODULE_EN_AWB) {
 		memcpy(&stats->awb, base + SUN6I_ISP_STATS_AWB_OFFSET,
-		       sizeof(stats->awb));
+		       SUN6I_ISP_STATS_AWB_SIZE);
 		blocks |= SUN6I_ISP_STAT_AWB;
 	}
 

@@ -20,6 +20,8 @@ struct sun6i_isp_params_state {
 	struct sun6i_isp_buffer		*pending;
 
 	bool				configured;
+	/* what the modules above were configured for */
+	bool				configured_bayer;
 	bool				streaming;
 
 	/* Table update bits owed to FE_CTRL, applied at the next sync. */

@@ -567,20 +567,31 @@ u32 sun6i_isp_params_table_update_take(struct sun6i_isp_device *isp_dev)
 void sun6i_isp_params_configure(struct sun6i_isp_device *isp_dev)
 {
 	struct sun6i_isp_params_state *state = &isp_dev->params.state;
+	bool bayer = sun6i_isp_proc_bayer(isp_dev);
 	unsigned long flags;
 
 	spin_lock_irqsave(&state->lock, flags);
 
 	sun6i_isp_params_configure_base(isp_dev);
 
-	/* Default config is only applied at the very first stream start. */
-	if (state->configured)
+	/*
+	 * The default configuration is applied at the first stream start, and
+	 * again whenever the input changes between bayer and YUV, because
+	 * which modules exist depends on that - sun6i_isp_params_configure_
+	 * modules() drops the bayer domain ones on a YUV input. Applying it
+	 * only once left those enables describing whatever the first stream
+	 * happened to be, which for a driver that can switch between a bayer
+	 * and a YUV sensor is a register set that no longer matches the
+	 * hardware it is driving.
+	 */
+	if (state->configured && state->configured_bayer == bayer)
 		goto complete;
 
 	sun6i_isp_params_configure_modules(isp_dev,
 					   &sun6i_isp_params_config_default);
 
 	state->configured = true;
+	state->configured_bayer = bayer;
 
 complete:
 	spin_unlock_irqrestore(&state->lock, flags);

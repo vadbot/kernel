@@ -241,6 +241,18 @@
 #define SUN6I_ISP_OB_VERT_PARA_REG		0x98
 #define SUN6I_ISP_OB_OFFSET_FIXED_REG		0x9c
 
+/* Defect pixel correction */
+
+/*
+ * The on-the-fly corrector, which needs no table. The table-driven one at
+ * 0xc0 is not programmed: it wants a defect list in the LUT region, and
+ * every block that reads from a table is inert on this part.
+ */
+#define SUN6I_ISP_OTF_DC_CFG_REG		0xc4
+#define SUN6I_ISP_OTF_DC_CFG_TH_SLOPE(v)	((v) & GENMASK(3, 0))
+#define SUN6I_ISP_OTF_DC_CFG_MIN_TH(v)		(((v) << 4) & GENMASK(15, 4))
+#define SUN6I_ISP_OTF_DC_CFG_MAX_TH(v)		(((v) << 16) & GENMASK(27, 16))
+
 /* BDNF */
 
 #define SUN6I_ISP_BDNF_CFG_REG			0xcc

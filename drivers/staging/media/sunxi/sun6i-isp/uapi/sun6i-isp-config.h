@@ -28,6 +28,8 @@
 #define SUN6I_ISP_MODULE_AFS			(1U << 15)
 #define SUN6I_ISP_MODULE_CFA			(1U << 16)
 #define SUN6I_ISP_MODULE_WB			(1U << 17)
+#define SUN6I_ISP_MODULE_DPC			(1U << 18)
+#define SUN6I_ISP_MODULE_YUV_DRC		(1U << 19)
 
 struct sun6i_isp_params_config_bayer {
 	__u16	offset_r;
@@ -168,6 +170,21 @@ struct sun6i_isp_params_config_afs {
 };
 
 /*
+ * Defect pixel correction, the on-the-fly kind that needs no defect list.
+ * A pixel is corrected when it stands further from its neighbours than the
+ * thresholds allow; the slope sets how the limit grows with the local
+ * level, and the mode selects between the two comparisons the hardware
+ * offers.
+ */
+struct sun6i_isp_params_config_dpc {
+	__u16	threshold_slope;
+	__u16	threshold_min;
+	__u16	threshold_max;
+
+	__u8	mode;
+};
+
+/*
  * Demosaic. The threshold decides how strongly the interpolation commits
  * to an edge direction; the minimum is a floor applied to the channels,
  * and the hardware writes its own measurement back over the same bits, so
@@ -213,6 +230,7 @@ struct sun6i_isp_params_config {
 	struct sun6i_isp_params_config_afs	afs;
 	struct sun6i_isp_params_config_cfa	cfa;
 	struct sun6i_isp_params_config_wb	wb;
+	struct sun6i_isp_params_config_dpc	dpc;
 };
 
 /*

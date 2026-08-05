@@ -515,30 +515,40 @@ static const struct hm5065_pixfmt hm5065_formats[] = {
 	/*
 	 * Raw bayer, the sensor's own processing bypassed. The colour
 	 * pipeline is what the ISP behind this is being characterised
-	 * against, so being able to hand it an unprocessed frame -- and one
-	 * carrying a test pattern that is injected before that pipeline, so
-	 * it arrives as a known mosaic -- is the point of this entry.
+	 * against, so handing it an unprocessed frame -- carrying a test
+	 * pattern injected before that pipeline, so it arrives as a known
+	 * mosaic -- is the point of this entry.
+	 *
+	 * The sensor is put in its ten bit mode, one pixel per clock, but
+	 * the code is eight bit because that is what the receiver sees: the
+	 * A711 camera module brings out eight data lines, D0 to D7, and a
+	 * ten bit sensor on an eight bit bus is wired most significant bits
+	 * first. So the CSI gets bits 9:2 and the bottom two are lost, which
+	 * is a plain eight bit bayer frame.
+	 *
+	 * Not the ITU8 packing, which was tried first: it gives two bytes
+	 * per pixel, ten bits of data in a sixteen bit container, so a 2592
+	 * pixel line occupies 5184 bytes and nothing downstream can take it.
+	 * All sixteen values of the byte order register were swept and every
+	 * one of them does that -- the register only chooses which byte
+	 * comes first. There is no eight bit raw mode on this sensor.
 	 *
 	 * The phase is a guess until it is measured off the CSI the way the
-	 * gc2145 one was. So is the bus setup value: 0x7000 selects byte and
-	 * component order and the vendor never used it for raw, its own raw
-	 * format table being present but empty.
+	 * gc2145 one was, and so is the bus setup value: the vendor never
+	 * used raw here, its own raw format table being present and empty.
 	 */
 	{
 		.code              = MEDIA_BUS_FMT_SBGGR8_1X8,
 		.colorspace        = V4L2_COLORSPACE_RAW,
-		.data_fmt          = HM5065_REG_DATA_FORMAT_RAW10ITU8,
+		.data_fmt          = HM5065_REG_DATA_FORMAT_RAW10ITU10,
 		.ycbcr_order       = HM5065_REG_YCRCB_ORDER_Y_CB_Y_CR,
 		.fmt_setup         = 0x08
 	},
 };
 
 /*
- * Raw arrives as two bytes per pixel, ten bits of data in a sixteen bit
- * container, and the ISP downstream can only take eight. Register 0x7000
- * selects byte and component order over sixteen values and the vendor
- * never used it for raw, so which of them gives one byte per pixel -- if
- * any does -- has to be found by trying them.
+ * Register 0x7000 selects byte and component order and the vendor never
+ * used it for raw, so the right value has to be found by trying them.
  *
  * It cannot be swept from userspace: writing 0x7000 while the sensor is
  * streaming stalls it, and outside streaming the chip is powered down and
@@ -552,8 +562,8 @@ MODULE_PARM_DESC(raw_bus_format,
 
 static bool hm5065_format_is_raw(const struct hm5065_pixfmt *fmt)
 {
-	return fmt->data_fmt == HM5065_REG_DATA_FORMAT_RAW10ITU8 ||
-	       fmt->data_fmt == HM5065_REG_DATA_FORMAT_RAW10ITU10;
+	return fmt->data_fmt == HM5065_REG_DATA_FORMAT_RAW10ITU10 ||
+	       fmt->data_fmt == HM5065_REG_DATA_FORMAT_RAW10ITU8;
 }
 
 #define HM5065_NUM_FORMATS ARRAY_SIZE(hm5065_formats)

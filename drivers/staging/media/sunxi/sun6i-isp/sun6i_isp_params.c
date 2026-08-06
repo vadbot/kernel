@@ -446,10 +446,20 @@ sun6i_isp_params_configure_cfa(struct sun6i_isp_device *isp_dev,
 			     SUN6I_ISP_CFA_CFG0_DIR_TH(cfa->direction_threshold) |
 			     SUN6I_ISP_CFA_CFG0_MIN_RGB(cfa->min_rgb));
 
-	/* the same minimum again, in both halves of the second register */
+	/*
+	 * The other two copies of the minimum, which every caller so far has
+	 * set to the same value as the first. They are separate here so that
+	 * assumption can be tested rather than inherited.
+	 */
 	sun6i_isp_load_write(isp_dev, SUN6I_ISP_CFA_CFG1_REG,
-			     SUN6I_ISP_CFA_CFG1_MIN_RGB_LOW(cfa->min_rgb) |
-			     SUN6I_ISP_CFA_CFG1_MIN_RGB_HIGH(cfa->min_rgb));
+			     SUN6I_ISP_CFA_CFG1_MIN_RGB_LOW(cfa->min_rgb_low) |
+			     SUN6I_ISP_CFA_CFG1_MIN_RGB_HIGH(cfa->min_rgb_high));
+
+	/*
+	 * A register the hardware writes its own measurement into. Writing it
+	 * may do nothing at all; that is what this is for.
+	 */
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_CFA_TEX_REG, cfa->texture);
 }
 
 /*

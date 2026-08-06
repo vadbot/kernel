@@ -245,10 +245,23 @@ struct sun6i_isp_params_config_dpc {
  * to an edge direction; the minimum is a floor applied to the channels,
  * and the hardware writes its own measurement back over the same bits, so
  * reading these registers returns a level rather than what was written.
+ *
+ * The minimum occupies three separate 10-bit fields across two registers.
+ * Every caller that has ever been seen -- the vendor library and this
+ * driver before it -- writes the same value into all three, so whether
+ * they do different things has never been tested. They are separate here
+ * so that it can be. Set all three alike for the vendor's behaviour.
+ *
+ * texture goes to CFA_TEX. That register is a measurement the hardware
+ * writes back; nothing is known to read it and nothing is known to write
+ * it, so this exists to find out whether writing has any effect at all.
  */
 struct sun6i_isp_params_config_cfa {
 	__u16	direction_threshold;
-	__u16	min_rgb;
+	__u16	min_rgb;		/* CFA_CFG0, bits 25:16 */
+	__u16	min_rgb_low;		/* CFA_CFG1, bits 9:0 */
+	__u16	min_rgb_high;		/* CFA_CFG1, bits 25:16 */
+	__u32	texture;		/* CFA_TEX */
 };
 
 /*
@@ -310,6 +323,7 @@ struct sun6i_isp_params_config {
 #define SUN6I_ISP_STAT_AF			(1U << 2)
 #define SUN6I_ISP_STAT_AFS			(1U << 3)
 #define SUN6I_ISP_STAT_AWB			(1U << 4)
+#define SUN6I_ISP_STAT_CFA			(1U << 5)
 
 /*
  * 128 bins over a 256 level range, so bin i covers luminance 2 * i + 1.
@@ -392,6 +406,22 @@ struct sun6i_isp_stats_awb {
  * the rest are left zeroed. The sum ordering is believed to be red,
  * green, blue.
  */
+/*
+ * What the demosaic measured, taken from the save region rather than from
+ * the statistics DMA -- the hardware reports these by writing back over
+ * its own configuration registers.
+ *
+ * min_rgb is the minimum the block saw, which the vendor's 3A loop reads
+ * every frame. texture is the whole of CFA_TEX; the vendor exports a
+ * getter for it and never calls it, so what it counts is not known.
+ *
+ * The demosaic has no enable bit, so these are always reported.
+ */
+struct sun6i_isp_stats_cfa {
+	__u32				min_rgb;
+	__u32				texture;
+};
+
 struct sun6i_isp_stats_buffer {
 	__u32				blocks_valid;
 	__u32				sequence;
@@ -401,6 +431,7 @@ struct sun6i_isp_stats_buffer {
 	struct sun6i_isp_stats_af	af;
 	struct sun6i_isp_stats_afs	afs;
 	struct sun6i_isp_stats_awb	awb;
+	struct sun6i_isp_stats_cfa	cfa;
 };
 
 #endif /* _UAPI_SUN6I_ISP_CONFIG_H */

@@ -241,6 +241,15 @@
 #define SUN6I_ISP_OB_VERT_PARA_REG		0x98
 #define SUN6I_ISP_OB_OFFSET_FIXED_REG		0x9c
 
+/*
+ * Per-channel black level. Named from the vendor's register map, which
+ * maps all four and writes none of them, on any of its six variants.
+ */
+#define SUN6I_ISP_SRC0_OB_CLAMP_R_REG		0xa0
+#define SUN6I_ISP_SRC0_OB_CLAMP_GR_REG		0xa4
+#define SUN6I_ISP_SRC0_OB_CLAMP_GB_REG		0xa8
+#define SUN6I_ISP_SRC0_OB_CLAMP_B_REG		0xac
+
 /* Defect pixel correction */
 
 /*

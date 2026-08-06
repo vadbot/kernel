@@ -512,6 +512,15 @@ sun6i_isp_params_configure_obc(struct sun6i_isp_device *isp_dev,
 	sun6i_isp_load_write(isp_dev, SUN6I_ISP_OB_VERT_PARA_REG, obc->vert_para);
 	sun6i_isp_load_write(isp_dev, SUN6I_ISP_OB_OFFSET_FIXED_REG,
 			     obc->offset_fixed);
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_SRC0_OB_CLAMP_R_REG,
+			     obc->clamp_r);
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_SRC0_OB_CLAMP_GR_REG,
+			     obc->clamp_gr);
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_SRC0_OB_CLAMP_GB_REG,
+			     obc->clamp_gb);
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_SRC0_OB_CLAMP_B_REG,
+			     obc->clamp_b);
 }
 
 static void

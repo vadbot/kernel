@@ -24,20 +24,29 @@ static const struct sun6i_isp_params_config sun6i_isp_params_config_default = {
 
 	.bayer = {
 		/*
-		 * The pipeline loses a level by construction: the luma
-		 * coefficients sum to 16383 of 16384, so a uniform field
-		 * comes out one below what went in. These offsets are what
-		 * cancels that, and they reach the matrix divided by 16, so
-		 * 16 cancels it exactly and 32 overshoots by the same level
-		 * in the other direction.
+		 * Zero is the honest value: the luma coefficients sum to
+		 * exactly 16384, so with no offset the matrix is unity and a
+		 * uniform field should come out as it went in.
 		 *
-		 * Measured over a 192 level sweep: at 0 the output is v - 1,
-		 * at 16 it is v, and at 32 it is v + 1.
+		 * It does not, quite. The hardware drops a level whenever the
+		 * matrix accumulator lands exactly on a multiple of 2^14 --
+		 * which is every level of a grey field, since the row sums to
+		 * unity -- unless it also lands on a multiple of 2^20. So a
+		 * grey ramp reads v - 1 at 189 of 192 levels and v at 0, 64
+		 * and 128.
+		 *
+		 * An offset of 16 hides that, by shifting everything up a
+		 * level before the matrix, and this was set to 16 for a while
+		 * on that basis. It is left at 0 because the defect is the
+		 * hardware's and not the driver's, and hiding it here means
+		 * every measurement taken through this driver has to know
+		 * that the default is not neutral. Userspace can set 16 if it
+		 * wants the brighter result.
 		 */
-		.offset_r	= 16,
-		.offset_gr	= 16,
-		.offset_gb	= 16,
-		.offset_b	= 16,
+		.offset_r	= 0,
+		.offset_gr	= 0,
+		.offset_gb	= 0,
+		.offset_b	= 0,
 
 		.gain_r		= 256,
 		.gain_gr	= 256,

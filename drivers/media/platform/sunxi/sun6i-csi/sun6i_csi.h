@@ -34,6 +34,30 @@ struct sun6i_csi_v4l2 {
 	struct media_device		media_dev;
 };
 
+/*
+ * The pattern generator reads a DRAM buffer and drives it into the input mux
+ * in place of an interface, synthesising the sync signals itself, so it is a
+ * way to hand the CSI -- and the ISP behind it -- an image the driver chose.
+ *
+ * Nothing has ever programmed it, so what is here is deliberately a set of
+ * knobs rather than a policy: every field below is reachable from debugfs so
+ * that the unknowns can be walked without a kernel build each time.
+ */
+struct sun6i_csi_pattern {
+	struct mutex			lock; /* Buffer and register state. */
+
+	void				*buffer;
+	dma_addr_t			address;
+	size_t				size;
+
+	u32				len;
+	u8				cycle;
+	u8				clk_div;
+	u8				dly;
+	bool				enabled;
+	bool				keep_source;
+};
+
 struct sun6i_csi_device {
 	struct device			*dev;
 	struct v4l2_device		*v4l2_dev;
@@ -42,6 +66,7 @@ struct sun6i_csi_device {
 	struct sun6i_csi_v4l2		v4l2;
 	struct sun6i_csi_bridge		bridge;
 	struct sun6i_csi_capture	capture;
+	struct sun6i_csi_pattern	pattern;
 
 	struct regmap			*regmap;
 	struct clk			*clock_mod;
@@ -60,5 +85,9 @@ struct sun6i_csi_variant {
 
 int sun6i_csi_isp_complete(struct sun6i_csi_device *csi_dev,
 			   struct v4l2_device *v4l2_dev);
+
+/* Pattern */
+
+bool sun6i_csi_pattern_replaces_source(struct sun6i_csi_device *csi_dev);
 
 #endif

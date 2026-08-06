@@ -25,6 +25,8 @@ struct sun6i_csi_bridge_format {
 	u8	input_format;
 	u8	input_yuv_seq;
 	u8	input_yuv_seq_invert;
+	/* Bytes the bus carries per pixel, which a pattern has to supply. */
+	u8	bus_bpp;
 };
 
 struct sun6i_csi_bridge_source {
@@ -53,6 +55,8 @@ struct sun6i_csi_bridge {
 
 const struct sun6i_csi_bridge_format *
 sun6i_csi_bridge_format_find(u32 mbus_code);
+
+int sun6i_csi_bridge_frame_bytes(struct sun6i_csi_device *csi_dev, u32 *bytes);
 
 /* Bridge */
 

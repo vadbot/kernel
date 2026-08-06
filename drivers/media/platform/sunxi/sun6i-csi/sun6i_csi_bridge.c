@@ -19,118 +19,142 @@ static const struct sun6i_csi_bridge_format sun6i_csi_bridge_formats[] = {
 	/* Bayer */
 	{
 		.mbus_code		= MEDIA_BUS_FMT_SBGGR8_1X8,
+		.bus_bpp		= 1,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_SGBRG8_1X8,
+		.bus_bpp		= 1,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_SGRBG8_1X8,
+		.bus_bpp		= 1,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_SRGGB8_1X8,
+		.bus_bpp		= 1,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_SBGGR10_1X10,
+		.bus_bpp		= 2,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_SGBRG10_1X10,
+		.bus_bpp		= 2,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_SGRBG10_1X10,
+		.bus_bpp		= 2,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_SRGGB10_1X10,
+		.bus_bpp		= 2,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_SBGGR12_1X12,
+		.bus_bpp		= 2,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_SGBRG12_1X12,
+		.bus_bpp		= 2,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_SGRBG12_1X12,
+		.bus_bpp		= 2,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_SRGGB12_1X12,
+		.bus_bpp		= 2,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	/* RGB */
 	{
 		.mbus_code		= MEDIA_BUS_FMT_RGB565_2X8_LE,
+		.bus_bpp		= 2,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_RGB565_2X8_BE,
+		.bus_bpp		= 2,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	/* YUV422 */
 	{
 		.mbus_code		= MEDIA_BUS_FMT_YUYV8_2X8,
+		.bus_bpp		= 2,
 		.input_format		= SUN6I_CSI_INPUT_FMT_YUV422,
 		.input_yuv_seq		= SUN6I_CSI_INPUT_YUV_SEQ_YUYV,
 		.input_yuv_seq_invert	= SUN6I_CSI_INPUT_YUV_SEQ_YVYU,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_UYVY8_2X8,
+		.bus_bpp		= 2,
 		.input_format		= SUN6I_CSI_INPUT_FMT_YUV422,
 		.input_yuv_seq		= SUN6I_CSI_INPUT_YUV_SEQ_UYVY,
 		.input_yuv_seq_invert	= SUN6I_CSI_INPUT_YUV_SEQ_VYUY,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_YVYU8_2X8,
+		.bus_bpp		= 2,
 		.input_format		= SUN6I_CSI_INPUT_FMT_YUV422,
 		.input_yuv_seq		= SUN6I_CSI_INPUT_YUV_SEQ_YVYU,
 		.input_yuv_seq_invert	= SUN6I_CSI_INPUT_YUV_SEQ_YUYV,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_UYVY8_2X8,
+		.bus_bpp		= 2,
 		.input_format		= SUN6I_CSI_INPUT_FMT_YUV422,
 		.input_yuv_seq		= SUN6I_CSI_INPUT_YUV_SEQ_UYVY,
 		.input_yuv_seq_invert	= SUN6I_CSI_INPUT_YUV_SEQ_VYUY,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_VYUY8_2X8,
+		.bus_bpp		= 2,
 		.input_format		= SUN6I_CSI_INPUT_FMT_YUV422,
 		.input_yuv_seq		= SUN6I_CSI_INPUT_YUV_SEQ_VYUY,
 		.input_yuv_seq_invert	= SUN6I_CSI_INPUT_YUV_SEQ_UYVY,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_YUYV8_1X16,
+		.bus_bpp		= 2,
 		.input_format		= SUN6I_CSI_INPUT_FMT_YUV422,
 		.input_yuv_seq		= SUN6I_CSI_INPUT_YUV_SEQ_YUYV,
 		.input_yuv_seq_invert	= SUN6I_CSI_INPUT_YUV_SEQ_YVYU,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_UYVY8_1X16,
+		.bus_bpp		= 2,
 		.input_format		= SUN6I_CSI_INPUT_FMT_YUV422,
 		.input_yuv_seq		= SUN6I_CSI_INPUT_YUV_SEQ_UYVY,
 		.input_yuv_seq_invert	= SUN6I_CSI_INPUT_YUV_SEQ_VYUY,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_YVYU8_1X16,
+		.bus_bpp		= 2,
 		.input_format		= SUN6I_CSI_INPUT_FMT_YUV422,
 		.input_yuv_seq		= SUN6I_CSI_INPUT_YUV_SEQ_YVYU,
 		.input_yuv_seq_invert	= SUN6I_CSI_INPUT_YUV_SEQ_YUYV,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_UYVY8_1X16,
+		.bus_bpp		= 2,
 		.input_format		= SUN6I_CSI_INPUT_FMT_YUV422,
 		.input_yuv_seq		= SUN6I_CSI_INPUT_YUV_SEQ_UYVY,
 		.input_yuv_seq_invert	= SUN6I_CSI_INPUT_YUV_SEQ_VYUY,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_VYUY8_1X16,
+		.bus_bpp		= 2,
 		.input_format		= SUN6I_CSI_INPUT_FMT_YUV422,
 		.input_yuv_seq		= SUN6I_CSI_INPUT_YUV_SEQ_VYUY,
 		.input_yuv_seq_invert	= SUN6I_CSI_INPUT_YUV_SEQ_UYVY,
@@ -138,6 +162,7 @@ static const struct sun6i_csi_bridge_format sun6i_csi_bridge_formats[] = {
 	/* Compressed */
 	{
 		.mbus_code		= MEDIA_BUS_FMT_JPEG_1X8,
+		.bus_bpp		= 1,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 };
@@ -152,6 +177,35 @@ sun6i_csi_bridge_format_find(u32 mbus_code)
 			return &sun6i_csi_bridge_formats[i];
 
 	return NULL;
+}
+
+/*
+ * How many bytes one frame occupies on the bus, which is the length a pattern
+ * has to have in DRAM to stand in for one.
+ */
+int sun6i_csi_bridge_frame_bytes(struct sun6i_csi_device *csi_dev, u32 *bytes)
+{
+	struct v4l2_subdev *subdev = &csi_dev->bridge.subdev;
+	const struct sun6i_csi_bridge_format *format;
+	const struct v4l2_mbus_framefmt *mbus_format;
+	struct v4l2_subdev_state *state;
+	int ret = 0;
+
+	state = v4l2_subdev_lock_and_get_active_state(subdev);
+
+	mbus_format = v4l2_subdev_state_get_format(state,
+						   SUN6I_CSI_BRIDGE_PAD_SINK);
+
+	format = sun6i_csi_bridge_format_find(mbus_format->code);
+	if (format)
+		*bytes = mbus_format->width * mbus_format->height *
+			 format->bus_bpp;
+	else
+		ret = -EINVAL;
+
+	v4l2_subdev_unlock_state(state);
+
+	return ret;
 }
 
 /* Bridge */
@@ -462,9 +516,17 @@ static int sun6i_csi_bridge_s_stream(struct v4l2_subdev *subdev, int on)
 
 	sun6i_csi_bridge_enable(csi_dev);
 
-	ret = v4l2_subdev_call(source_subdev, video, s_stream, 1);
-	if (ret && ret != -ENOIOCTLCMD)
-		goto disable;
+	/*
+	 * With the pattern generator supplying the input, the source is left
+	 * alone: it stays linked so that formats and the pipeline still
+	 * validate, but nothing it puts on the bus is used. The generator
+	 * takes the input mux for itself and clocks the data out of DRAM.
+	 */
+	if (!sun6i_csi_pattern_replaces_source(csi_dev)) {
+		ret = v4l2_subdev_call(source_subdev, video, s_stream, 1);
+		if (ret && ret != -ENOIOCTLCMD)
+			goto disable;
+	}
 
 	return 0;
 

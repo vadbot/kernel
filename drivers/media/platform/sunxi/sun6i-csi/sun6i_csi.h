@@ -47,6 +47,7 @@ struct sun6i_csi_device {
 	struct clk			*clock_mod;
 	struct clk			*clock_ram;
 	struct reset_control		*reset;
+	struct dentry			*debugfs;
 
 	bool				isp_available;
 };

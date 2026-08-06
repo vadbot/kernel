@@ -20,78 +20,93 @@ static const struct sun6i_csi_bridge_format sun6i_csi_bridge_formats[] = {
 	{
 		.mbus_code		= MEDIA_BUS_FMT_SBGGR8_1X8,
 		.bus_bpp		= 1,
+		.bus_width		= 8,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_SGBRG8_1X8,
 		.bus_bpp		= 1,
+		.bus_width		= 8,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_SGRBG8_1X8,
 		.bus_bpp		= 1,
+		.bus_width		= 8,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_SRGGB8_1X8,
 		.bus_bpp		= 1,
+		.bus_width		= 8,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_SBGGR10_1X10,
 		.bus_bpp		= 2,
+		.bus_width		= 10,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_SGBRG10_1X10,
 		.bus_bpp		= 2,
+		.bus_width		= 10,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_SGRBG10_1X10,
 		.bus_bpp		= 2,
+		.bus_width		= 10,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_SRGGB10_1X10,
 		.bus_bpp		= 2,
+		.bus_width		= 10,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_SBGGR12_1X12,
 		.bus_bpp		= 2,
+		.bus_width		= 12,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_SGBRG12_1X12,
 		.bus_bpp		= 2,
+		.bus_width		= 12,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_SGRBG12_1X12,
 		.bus_bpp		= 2,
+		.bus_width		= 12,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_SRGGB12_1X12,
 		.bus_bpp		= 2,
+		.bus_width		= 12,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	/* RGB */
 	{
 		.mbus_code		= MEDIA_BUS_FMT_RGB565_2X8_LE,
 		.bus_bpp		= 2,
+		.bus_width		= 16,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	{
 		.mbus_code		= MEDIA_BUS_FMT_RGB565_2X8_BE,
 		.bus_bpp		= 2,
+		.bus_width		= 16,
 		.input_format		= SUN6I_CSI_INPUT_FMT_RAW,
 	},
 	/* YUV422 */
 	{
 		.mbus_code		= MEDIA_BUS_FMT_YUYV8_2X8,
 		.bus_bpp		= 2,
+		.bus_width		= 8,
 		.input_format		= SUN6I_CSI_INPUT_FMT_YUV422,
 		.input_yuv_seq		= SUN6I_CSI_INPUT_YUV_SEQ_YUYV,
 		.input_yuv_seq_invert	= SUN6I_CSI_INPUT_YUV_SEQ_YVYU,
@@ -99,6 +114,7 @@ static const struct sun6i_csi_bridge_format sun6i_csi_bridge_formats[] = {
 	{
 		.mbus_code		= MEDIA_BUS_FMT_UYVY8_2X8,
 		.bus_bpp		= 2,
+		.bus_width		= 8,
 		.input_format		= SUN6I_CSI_INPUT_FMT_YUV422,
 		.input_yuv_seq		= SUN6I_CSI_INPUT_YUV_SEQ_UYVY,
 		.input_yuv_seq_invert	= SUN6I_CSI_INPUT_YUV_SEQ_VYUY,
@@ -106,6 +122,7 @@ static const struct sun6i_csi_bridge_format sun6i_csi_bridge_formats[] = {
 	{
 		.mbus_code		= MEDIA_BUS_FMT_YVYU8_2X8,
 		.bus_bpp		= 2,
+		.bus_width		= 8,
 		.input_format		= SUN6I_CSI_INPUT_FMT_YUV422,
 		.input_yuv_seq		= SUN6I_CSI_INPUT_YUV_SEQ_YVYU,
 		.input_yuv_seq_invert	= SUN6I_CSI_INPUT_YUV_SEQ_YUYV,
@@ -113,6 +130,7 @@ static const struct sun6i_csi_bridge_format sun6i_csi_bridge_formats[] = {
 	{
 		.mbus_code		= MEDIA_BUS_FMT_UYVY8_2X8,
 		.bus_bpp		= 2,
+		.bus_width		= 8,
 		.input_format		= SUN6I_CSI_INPUT_FMT_YUV422,
 		.input_yuv_seq		= SUN6I_CSI_INPUT_YUV_SEQ_UYVY,
 		.input_yuv_seq_invert	= SUN6I_CSI_INPUT_YUV_SEQ_VYUY,
@@ -120,6 +138,7 @@ static const struct sun6i_csi_bridge_format sun6i_csi_bridge_formats[] = {
 	{
 		.mbus_code		= MEDIA_BUS_FMT_VYUY8_2X8,
 		.bus_bpp		= 2,
+		.bus_width		= 8,
 		.input_format		= SUN6I_CSI_INPUT_FMT_YUV422,
 		.input_yuv_seq		= SUN6I_CSI_INPUT_YUV_SEQ_VYUY,
 		.input_yuv_seq_invert	= SUN6I_CSI_INPUT_YUV_SEQ_UYVY,
@@ -127,6 +146,7 @@ static const struct sun6i_csi_bridge_format sun6i_csi_bridge_formats[] = {
 	{
 		.mbus_code		= MEDIA_BUS_FMT_YUYV8_1X16,
 		.bus_bpp		= 2,
+		.bus_width		= 16,
 		.input_format		= SUN6I_CSI_INPUT_FMT_YUV422,
 		.input_yuv_seq		= SUN6I_CSI_INPUT_YUV_SEQ_YUYV,
 		.input_yuv_seq_invert	= SUN6I_CSI_INPUT_YUV_SEQ_YVYU,
@@ -134,6 +154,7 @@ static const struct sun6i_csi_bridge_format sun6i_csi_bridge_formats[] = {
 	{
 		.mbus_code		= MEDIA_BUS_FMT_UYVY8_1X16,
 		.bus_bpp		= 2,
+		.bus_width		= 16,
 		.input_format		= SUN6I_CSI_INPUT_FMT_YUV422,
 		.input_yuv_seq		= SUN6I_CSI_INPUT_YUV_SEQ_UYVY,
 		.input_yuv_seq_invert	= SUN6I_CSI_INPUT_YUV_SEQ_VYUY,
@@ -141,6 +162,7 @@ static const struct sun6i_csi_bridge_format sun6i_csi_bridge_formats[] = {
 	{
 		.mbus_code		= MEDIA_BUS_FMT_YVYU8_1X16,
 		.bus_bpp		= 2,
+		.bus_width		= 16,
 		.input_format		= SUN6I_CSI_INPUT_FMT_YUV422,
 		.input_yuv_seq		= SUN6I_CSI_INPUT_YUV_SEQ_YVYU,
 		.input_yuv_seq_invert	= SUN6I_CSI_INPUT_YUV_SEQ_YUYV,
@@ -148,6 +170,7 @@ static const struct sun6i_csi_bridge_format sun6i_csi_bridge_formats[] = {
 	{
 		.mbus_code		= MEDIA_BUS_FMT_UYVY8_1X16,
 		.bus_bpp		= 2,
+		.bus_width		= 16,
 		.input_format		= SUN6I_CSI_INPUT_FMT_YUV422,
 		.input_yuv_seq		= SUN6I_CSI_INPUT_YUV_SEQ_UYVY,
 		.input_yuv_seq_invert	= SUN6I_CSI_INPUT_YUV_SEQ_VYUY,
@@ -155,6 +178,7 @@ static const struct sun6i_csi_bridge_format sun6i_csi_bridge_formats[] = {
 	{
 		.mbus_code		= MEDIA_BUS_FMT_VYUY8_1X16,
 		.bus_bpp		= 2,
+		.bus_width		= 16,
 		.input_format		= SUN6I_CSI_INPUT_FMT_YUV422,
 		.input_yuv_seq		= SUN6I_CSI_INPUT_YUV_SEQ_VYUY,
 		.input_yuv_seq_invert	= SUN6I_CSI_INPUT_YUV_SEQ_UYVY,
@@ -279,10 +303,31 @@ sun6i_csi_bridge_configure_parallel(struct sun6i_csi_device *csi_dev,
 	struct v4l2_fwnode_endpoint *endpoint = &source->endpoint;
 	unsigned char bus_width = endpoint->bus.parallel.bus_width;
 	unsigned int flags = endpoint->bus.parallel.flags;
+	const struct sun6i_csi_bridge_format *format;
 	const struct v4l2_mbus_framefmt *sink_format;
+	unsigned char data_width;
 	u32 value = SUN6I_CSI_IF_CFG_IF_CSI;
 
 	sink_format = v4l2_subdev_state_get_format(state, SUN6I_CSI_BRIDGE_PAD_SINK);
+
+	/*
+	 * A pattern has no device tree node, so there is no endpoint to take
+	 * a bus width from and it comes out as zero -- which falls through to
+	 * the default below and leaves the interface at eight bits whatever
+	 * format is configured. Fall back to what the format says the bus
+	 * carries, which is the only source of the answer when the source is
+	 * not a real one.
+	 *
+	 * Only the data width is taken this way. The combined-YUV decisions
+	 * below still key off the endpoint, so a source that does have a node
+	 * behaves exactly as it did.
+	 */
+	data_width = bus_width;
+	if (!data_width) {
+		format = sun6i_csi_bridge_format_find(sink_format->code);
+		if (format)
+			data_width = format->bus_width;
+	}
 
 	if (sink_format->field == V4L2_FIELD_INTERLACED ||
 	    sink_format->field == V4L2_FIELD_INTERLACED_TB ||
@@ -341,7 +386,7 @@ sun6i_csi_bridge_configure_parallel(struct sun6i_csi_device *csi_dev,
 		break;
 	}
 
-	switch (bus_width) {
+	switch (data_width) {
 	case 8:
 	/* 16-bit YUV formats use a doubled width in 8-bit mode. */
 	case 16:
@@ -354,7 +399,7 @@ sun6i_csi_bridge_configure_parallel(struct sun6i_csi_device *csi_dev,
 		value |= SUN6I_CSI_IF_CFG_DATA_WIDTH_12;
 		break;
 	default:
-		dev_warn(dev, "unsupported bus width: %u\n", bus_width);
+		dev_warn(dev, "unsupported bus width: %u\n", data_width);
 		break;
 	}
 

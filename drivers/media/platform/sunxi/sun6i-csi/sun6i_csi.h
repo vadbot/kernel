@@ -46,6 +46,17 @@ struct sun6i_csi_v4l2 {
 struct sun6i_csi_pattern {
 	struct mutex			lock; /* Buffer and register state. */
 
+	/*
+	 * The generator is a source in its own right, so it is one in the
+	 * graph too: link it to the bridge instead of a sensor and the
+	 * pipeline runs with no sensor in it at all -- nothing to power up,
+	 * nothing over i2c, and the sizes and codes on offer are the CSI's
+	 * rather than whatever sensor happens to be fitted.
+	 */
+	struct v4l2_subdev		subdev;
+	struct media_pad		pad;
+	bool				registered;
+
 	void				*buffer;
 	dma_addr_t			address;
 	size_t				size;

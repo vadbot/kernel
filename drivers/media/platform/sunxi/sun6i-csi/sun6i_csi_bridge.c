@@ -179,6 +179,16 @@ sun6i_csi_bridge_format_find(u32 mbus_code)
 	return NULL;
 }
 
+/* For a source that can produce anything the bridge accepts. */
+const struct sun6i_csi_bridge_format *
+sun6i_csi_bridge_format_by_index(unsigned int index)
+{
+	if (index >= ARRAY_SIZE(sun6i_csi_bridge_formats))
+		return NULL;
+
+	return &sun6i_csi_bridge_formats[index];
+}
+
 /*
  * How many bytes one frame occupies on the bus, which is the length a pattern
  * has to have in DRAM to stand in for one.
@@ -465,7 +475,9 @@ static int sun6i_csi_bridge_s_stream(struct v4l2_subdev *subdev, int on)
 
 	source_subdev = media_entity_to_v4l2_subdev(remote_pad->entity);
 
-	if (source_subdev == bridge->source_mipi_csi2.subdev) {
+	if (source_subdev == bridge->source_pattern.subdev) {
+		source = &bridge->source_pattern;
+	} else if (source_subdev == bridge->source_mipi_csi2.subdev) {
 		source = &bridge->source_mipi_csi2;
 	} else {
 		for (i = 0; i < SUN6I_CSI_SOURCE_PARALLEL_MAX; i++) {

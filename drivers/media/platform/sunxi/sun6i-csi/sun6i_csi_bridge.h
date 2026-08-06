@@ -49,6 +49,7 @@ struct sun6i_csi_bridge {
 
 	struct sun6i_csi_bridge_source	source_parallel[SUN6I_CSI_SOURCE_PARALLEL_MAX];
 	struct sun6i_csi_bridge_source	source_mipi_csi2;
+	struct sun6i_csi_bridge_source	source_pattern;
 
 	/*
 	 * Whether the source was actually started, which is not the same as
@@ -65,6 +66,9 @@ struct sun6i_csi_bridge {
 
 const struct sun6i_csi_bridge_format *
 sun6i_csi_bridge_format_find(u32 mbus_code);
+
+const struct sun6i_csi_bridge_format *
+sun6i_csi_bridge_format_by_index(unsigned int index);
 
 int sun6i_csi_bridge_frame_bytes(struct sun6i_csi_device *csi_dev, u32 *bytes);
 

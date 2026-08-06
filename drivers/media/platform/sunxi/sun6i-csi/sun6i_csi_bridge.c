@@ -481,7 +481,11 @@ static int sun6i_csi_bridge_s_stream(struct v4l2_subdev *subdev, int on)
 	}
 
 	if (!on) {
-		v4l2_subdev_call(source_subdev, video, s_stream, 0);
+		if (bridge->source_streaming) {
+			v4l2_subdev_call(source_subdev, video, s_stream, 0);
+			bridge->source_streaming = false;
+		}
+
 		ret = 0;
 		goto disable;
 	}
@@ -526,6 +530,8 @@ static int sun6i_csi_bridge_s_stream(struct v4l2_subdev *subdev, int on)
 		ret = v4l2_subdev_call(source_subdev, video, s_stream, 1);
 		if (ret && ret != -ENOIOCTLCMD)
 			goto disable;
+
+		bridge->source_streaming = true;
 	}
 
 	return 0;

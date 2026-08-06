@@ -476,6 +476,44 @@ sun6i_isp_params_configure_wb_gains(struct sun6i_isp_device *isp_dev,
 			     SUN6I_ISP_WB_CFG_CLIP(wb->clip));
 }
 
+/*
+ * Optical black clamp.
+ *
+ * The frame size stays as configure_ob() sets it, since that has to match
+ * what the frontend is actually receiving. Everything else is the caller's,
+ * because nothing here is understood well enough to derive: the block has
+ * never been enabled on this variant, and its configuration, position and
+ * fixed-offset registers have never been written by any driver.
+ */
+static void
+sun6i_isp_params_configure_obc(struct sun6i_isp_device *isp_dev,
+			       const struct sun6i_isp_params_config *config)
+{
+	const struct sun6i_isp_params_config_obc *obc = &config->obc;
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_OB_VALID_REG,
+			     SUN6I_ISP_OB_VALID_WIDTH(obc->valid_width) |
+			     SUN6I_ISP_OB_VALID_HEIGHT(obc->valid_height));
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_OB_SRC0_VALID_START_REG,
+			     SUN6I_ISP_OB_SRC0_VALID_START_HORZ(obc->valid_start_horz) |
+			     SUN6I_ISP_OB_SRC0_VALID_START_VERT(obc->valid_start_vert));
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_OB_SPRITE_REG,
+			     SUN6I_ISP_OB_SPRITE_WIDTH(obc->sprite_width) |
+			     SUN6I_ISP_OB_SPRITE_HEIGHT(obc->sprite_height));
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_OB_SPRITE_START_REG,
+			     SUN6I_ISP_OB_SPRITE_START_HORZ(obc->sprite_start_horz) |
+			     SUN6I_ISP_OB_SPRITE_START_VERT(obc->sprite_start_vert));
+
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_OB_CFG_REG, obc->cfg);
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_OB_HORZ_POS_REG, obc->horz_pos);
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_OB_VERT_PARA_REG, obc->vert_para);
+	sun6i_isp_load_write(isp_dev, SUN6I_ISP_OB_OFFSET_FIXED_REG,
+			     obc->offset_fixed);
+}
+
 static void
 sun6i_isp_params_configure_bdnf(struct sun6i_isp_device *isp_dev,
 				const struct sun6i_isp_params_config *config)
@@ -519,7 +557,8 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 	 */
 
 	if (!bayer)
-		modules &= ~(SUN6I_ISP_MODULE_BDNF | SUN6I_ISP_MODULE_BAYER |
+		modules &= ~(SUN6I_ISP_MODULE_OBC |
+			     SUN6I_ISP_MODULE_BDNF | SUN6I_ISP_MODULE_BAYER |
 			     SUN6I_ISP_MODULE_RGB2RGB |
 			     SUN6I_ISP_MODULE_CFA | SUN6I_ISP_MODULE_WB |
 			     SUN6I_ISP_MODULE_DPC);
@@ -532,6 +571,9 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 
 	if (modules & SUN6I_ISP_MODULE_BAYER)
 		modules &= ~SUN6I_ISP_MODULE_YUV_GAIN_OFFSET;
+
+	if (modules & SUN6I_ISP_MODULE_OBC)
+		sun6i_isp_params_configure_obc(isp_dev, config);
 
 	if (modules & SUN6I_ISP_MODULE_BDNF)
 		sun6i_isp_params_configure_bdnf(isp_dev, config);
@@ -599,6 +641,9 @@ sun6i_isp_params_configure_modules(struct sun6i_isp_device *isp_dev,
 	 */
 	value &= SUN6I_ISP_MODULE_EN_SRC0 | SUN6I_ISP_MODULE_EN_SRC1 |
 		 SUN6I_ISP_MODULE_EN_ROT;
+
+	if (modules & SUN6I_ISP_MODULE_OBC)
+		value |= SUN6I_ISP_MODULE_EN_OBC;
 
 	if (modules & SUN6I_ISP_MODULE_BDNF)
 		value |= SUN6I_ISP_MODULE_EN_BDNF;

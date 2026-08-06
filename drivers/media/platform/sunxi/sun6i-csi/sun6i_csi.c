@@ -8,6 +8,7 @@
 
 #include <linux/clk.h>
 #include <linux/debugfs.h>
+#include <linux/dma-mapping.h>
 #include <linux/err.h>
 #include <linux/interrupt.h>
 #include <linux/module.h>
@@ -17,6 +18,7 @@
 #include <linux/regmap.h>
 #include <linux/reset.h>
 #include <linux/seq_file.h>
+#include <linux/sizes.h>
 #include <media/v4l2-device.h>
 #include <media/v4l2-mc.h>
 
@@ -247,6 +249,352 @@ static const struct file_operations sun6i_csi_debugfs_poke_fops = {
 	.llseek		= noop_llseek,
 };
 
+/* Pattern */
+
+/*
+ * A cap on what a single debugfs write can ask the CMA pool for. A full
+ * 2592x1944 frame at two bytes a pixel is ten megabytes, so this leaves room
+ * without letting a typo try to allocate the machine.
+ */
+#define SUN6I_CSI_PATTERN_SIZE_MAX	SZ_32M
+
+bool sun6i_csi_pattern_replaces_source(struct sun6i_csi_device *csi_dev)
+{
+	struct sun6i_csi_pattern *pattern = &csi_dev->pattern;
+	bool replaces;
+
+	mutex_lock(&pattern->lock);
+	replaces = pattern->enabled && !pattern->keep_source;
+	mutex_unlock(&pattern->lock);
+
+	return replaces;
+}
+
+/* Called with the pattern lock held and a runtime PM reference taken. */
+static int sun6i_csi_pattern_arm(struct sun6i_csi_device *csi_dev)
+{
+	struct sun6i_csi_pattern *pattern = &csi_dev->pattern;
+	struct regmap *regmap = csi_dev->regmap;
+	u32 len = pattern->len;
+	int ret;
+
+	if (!len) {
+		ret = sun6i_csi_bridge_frame_bytes(csi_dev, &len);
+		if (ret)
+			return ret;
+	}
+
+	if (len > pattern->size)
+		return -EINVAL;
+
+	/*
+	 * Clearing CSI_EN resets the module, so it has to come out of reset
+	 * before any of the below would stick. The bridge sets this bit too
+	 * when it streams, and clears it when it stops -- so a pipeline that
+	 * has run and stopped leaves the generator needing to be armed again.
+	 */
+	regmap_update_bits(regmap, SUN6I_CSI_EN_REG, SUN6I_CSI_EN_CSI_EN,
+			   SUN6I_CSI_EN_CSI_EN);
+
+	regmap_write(regmap, SUN6I_CSI_PTN_LEN_REG, len);
+
+	/*
+	 * Every other address register in this block holds the address shifted
+	 * down by two and the manual describes those in the same words as this
+	 * one, so that is the encoding to try first. If the generator turns out
+	 * to want the address unshifted, poke it.
+	 */
+	regmap_write(regmap, SUN6I_CSI_PTN_ADDR_REG,
+		     SUN6I_CSI_ADDR_VALUE(pattern->address));
+
+	regmap_update_bits(regmap, SUN6I_CSI_FIFO_THRS_REG,
+			   SUN6I_CSI_FIFO_THRS_PTN_GEN_CLK_DIV_MASK |
+			   SUN6I_CSI_FIFO_THRS_PTN_GEN_DLY_MASK,
+			   SUN6I_CSI_FIFO_THRS_PTN_GEN_CLK_DIV(pattern->clk_div) |
+			   SUN6I_CSI_FIFO_THRS_PTN_GEN_DLY(pattern->dly));
+
+	/*
+	 * The generator reads through the CSI's SRAM, so make sure nothing has
+	 * left it powered down.
+	 */
+	regmap_update_bits(regmap, SUN6I_CSI_EN_REG,
+			   SUN6I_CSI_EN_PTN_CYCLE_MASK |
+			   SUN6I_CSI_EN_SRAM_PWDN | SUN6I_CSI_EN_PTN_GEN_EN,
+			   SUN6I_CSI_EN_PTN_CYCLE(pattern->cycle) |
+			   SUN6I_CSI_EN_PTN_GEN_EN);
+
+	return 0;
+}
+
+static int sun6i_csi_pattern_enable_get(void *data, u64 *value)
+{
+	struct sun6i_csi_device *csi_dev = data;
+
+	*value = csi_dev->pattern.enabled;
+
+	return 0;
+}
+
+/*
+ * Enabling arms the generator and holds a runtime PM reference for as long as
+ * it stays armed. Without that the device suspends whenever nothing streams,
+ * and no register here could be read or written at all -- which would make the
+ * first and most important experiment, whether the block does anything, need a
+ * whole capture pipeline to perform.
+ */
+static int sun6i_csi_pattern_enable_set(void *data, u64 value)
+{
+	struct sun6i_csi_device *csi_dev = data;
+	struct sun6i_csi_pattern *pattern = &csi_dev->pattern;
+	struct device *dev = csi_dev->dev;
+	int ret = 0;
+
+	mutex_lock(&pattern->lock);
+
+	if (!!value == pattern->enabled)
+		goto complete;
+
+	if (!value) {
+		regmap_update_bits(csi_dev->regmap, SUN6I_CSI_EN_REG,
+				   SUN6I_CSI_EN_PTN_GEN_EN, 0);
+
+		pattern->enabled = false;
+		pm_runtime_put(dev);
+
+		goto complete;
+	}
+
+	if (!pattern->buffer) {
+		ret = -ENODEV;
+		goto complete;
+	}
+
+	ret = pm_runtime_resume_and_get(dev);
+	if (ret < 0)
+		goto complete;
+
+	ret = sun6i_csi_pattern_arm(csi_dev);
+	if (ret) {
+		pm_runtime_put(dev);
+		goto complete;
+	}
+
+	pattern->enabled = true;
+
+complete:
+	mutex_unlock(&pattern->lock);
+
+	return ret;
+}
+
+DEFINE_DEBUGFS_ATTRIBUTE(sun6i_csi_pattern_enable_fops,
+			 sun6i_csi_pattern_enable_get,
+			 sun6i_csi_pattern_enable_set, "%llu\n");
+
+/*
+ * Kicking the generator. The hardware clears this bit by itself when the
+ * pattern has been generated, so reading the enable register back afterwards
+ * is what says whether anything happened.
+ */
+static int sun6i_csi_pattern_start_set(void *data, u64 value)
+{
+	struct sun6i_csi_device *csi_dev = data;
+	struct sun6i_csi_pattern *pattern = &csi_dev->pattern;
+	int ret = 0;
+
+	mutex_lock(&pattern->lock);
+
+	if (pattern->enabled)
+		regmap_update_bits(csi_dev->regmap, SUN6I_CSI_EN_REG,
+				   SUN6I_CSI_EN_PTN_START,
+				   value ? SUN6I_CSI_EN_PTN_START : 0);
+	else
+		ret = -EPERM;
+
+	mutex_unlock(&pattern->lock);
+
+	return ret;
+}
+
+DEFINE_DEBUGFS_ATTRIBUTE(sun6i_csi_pattern_start_fops, NULL,
+			 sun6i_csi_pattern_start_set, "%llu\n");
+
+static int sun6i_csi_pattern_size_get(void *data, u64 *value)
+{
+	struct sun6i_csi_device *csi_dev = data;
+
+	*value = csi_dev->pattern.size;
+
+	return 0;
+}
+
+static int sun6i_csi_pattern_size_set(void *data, u64 value)
+{
+	struct sun6i_csi_device *csi_dev = data;
+	struct sun6i_csi_pattern *pattern = &csi_dev->pattern;
+	struct device *dev = csi_dev->dev;
+	int ret = 0;
+
+	if (value > SUN6I_CSI_PATTERN_SIZE_MAX)
+		return -EINVAL;
+
+	mutex_lock(&pattern->lock);
+
+	if (pattern->enabled) {
+		ret = -EBUSY;
+		goto complete;
+	}
+
+	if (pattern->buffer) {
+		dma_free_coherent(dev, pattern->size, pattern->buffer,
+				  pattern->address);
+
+		pattern->buffer = NULL;
+		pattern->size = 0;
+	}
+
+	if (value) {
+		pattern->buffer = dma_alloc_coherent(dev, value,
+						     &pattern->address,
+						     GFP_KERNEL);
+		if (!pattern->buffer) {
+			ret = -ENOMEM;
+			goto complete;
+		}
+
+		pattern->size = value;
+	}
+
+complete:
+	mutex_unlock(&pattern->lock);
+
+	return ret;
+}
+
+DEFINE_DEBUGFS_ATTRIBUTE(sun6i_csi_pattern_size_fops,
+			 sun6i_csi_pattern_size_get,
+			 sun6i_csi_pattern_size_set, "%llu\n");
+
+/* Both encodings, because which one the generator wants is not known. */
+static int sun6i_csi_pattern_address_show(struct seq_file *seq, void *data)
+{
+	struct sun6i_csi_device *csi_dev = seq->private;
+	struct sun6i_csi_pattern *pattern = &csi_dev->pattern;
+
+	mutex_lock(&pattern->lock);
+
+	if (pattern->buffer) {
+		seq_printf(seq, "address %pad\n", &pattern->address);
+		seq_printf(seq, "shifted %08x\n",
+			   (u32)SUN6I_CSI_ADDR_VALUE(pattern->address));
+	}
+
+	mutex_unlock(&pattern->lock);
+
+	return 0;
+}
+DEFINE_SHOW_ATTRIBUTE(sun6i_csi_pattern_address);
+
+static ssize_t sun6i_csi_pattern_data_read(struct file *file,
+					   char __user *buffer, size_t count,
+					   loff_t *ppos)
+{
+	struct sun6i_csi_device *csi_dev = file->private_data;
+	struct sun6i_csi_pattern *pattern = &csi_dev->pattern;
+	ssize_t ret;
+
+	mutex_lock(&pattern->lock);
+
+	ret = pattern->buffer ?
+	      simple_read_from_buffer(buffer, count, ppos, pattern->buffer,
+				      pattern->size) : -ENODEV;
+
+	mutex_unlock(&pattern->lock);
+
+	return ret;
+}
+
+static ssize_t sun6i_csi_pattern_data_write(struct file *file,
+					    const char __user *buffer,
+					    size_t count, loff_t *ppos)
+{
+	struct sun6i_csi_device *csi_dev = file->private_data;
+	struct sun6i_csi_pattern *pattern = &csi_dev->pattern;
+	ssize_t ret;
+
+	mutex_lock(&pattern->lock);
+
+	ret = pattern->buffer ?
+	      simple_write_to_buffer(pattern->buffer, pattern->size, ppos,
+				     buffer, count) : -ENODEV;
+
+	mutex_unlock(&pattern->lock);
+
+	return ret;
+}
+
+static const struct file_operations sun6i_csi_pattern_data_fops = {
+	.owner		= THIS_MODULE,
+	.open		= simple_open,
+	.read		= sun6i_csi_pattern_data_read,
+	.write		= sun6i_csi_pattern_data_write,
+	.llseek		= default_llseek,
+};
+
+static void sun6i_csi_pattern_setup(struct sun6i_csi_device *csi_dev)
+{
+	struct sun6i_csi_pattern *pattern = &csi_dev->pattern;
+	struct dentry *debugfs;
+
+	mutex_init(&pattern->lock);
+
+	/* The reset values of the two fields that share the FIFO register. */
+	pattern->clk_div = 0;
+	pattern->dly = 0x0f;
+
+	debugfs = debugfs_create_dir("pattern", csi_dev->debugfs);
+
+	debugfs_create_file_unsafe("size", 0644, debugfs, csi_dev,
+				   &sun6i_csi_pattern_size_fops);
+	debugfs_create_file("address", 0444, debugfs, csi_dev,
+			    &sun6i_csi_pattern_address_fops);
+	debugfs_create_file("data", 0644, debugfs, csi_dev,
+			    &sun6i_csi_pattern_data_fops);
+	debugfs_create_file_unsafe("enable", 0644, debugfs, csi_dev,
+				   &sun6i_csi_pattern_enable_fops);
+	debugfs_create_file_unsafe("start", 0200, debugfs, csi_dev,
+				   &sun6i_csi_pattern_start_fops);
+
+	/*
+	 * Plain storage, applied when the generator is armed: a length of zero
+	 * means one frame of the bridge's current format, and the two timing
+	 * fields are only worth moving if the defaults turn out not to work.
+	 */
+	debugfs_create_u32("len", 0644, debugfs, &pattern->len);
+	debugfs_create_u8("cycle", 0644, debugfs, &pattern->cycle);
+	debugfs_create_u8("clk_div", 0644, debugfs, &pattern->clk_div);
+	debugfs_create_u8("dly", 0644, debugfs, &pattern->dly);
+	debugfs_create_bool("keep_source", 0644, debugfs,
+			    &pattern->keep_source);
+}
+
+static void sun6i_csi_pattern_cleanup(struct sun6i_csi_device *csi_dev)
+{
+	struct sun6i_csi_pattern *pattern = &csi_dev->pattern;
+
+	/* Enabling took a runtime PM reference that has to go back. */
+	if (pattern->enabled) {
+		pattern->enabled = false;
+		pm_runtime_put(csi_dev->dev);
+	}
+
+	if (pattern->buffer)
+		dma_free_coherent(csi_dev->dev, pattern->size, pattern->buffer,
+				  pattern->address);
+
+	mutex_destroy(&pattern->lock);
+}
+
 static void sun6i_csi_debugfs_setup(struct sun6i_csi_device *csi_dev)
 {
 	/*
@@ -259,12 +607,16 @@ static void sun6i_csi_debugfs_setup(struct sun6i_csi_device *csi_dev)
 			    &sun6i_csi_debugfs_registers_fops);
 	debugfs_create_file("poke", 0200, csi_dev->debugfs, csi_dev,
 			    &sun6i_csi_debugfs_poke_fops);
+
+	sun6i_csi_pattern_setup(csi_dev);
 }
 
 static void sun6i_csi_debugfs_cleanup(struct sun6i_csi_device *csi_dev)
 {
 	debugfs_remove_recursive(csi_dev->debugfs);
 	csi_dev->debugfs = NULL;
+
+	sun6i_csi_pattern_cleanup(csi_dev);
 }
 
 /* Platform */

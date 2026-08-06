@@ -423,6 +423,41 @@ static const struct file_operations sun6i_isp_debugfs_poke_fops = {
 	.llseek		= noop_llseek,
 };
 
+/*
+ * The whole register file, staged against running.
+ *
+ * The named dump above only shows what someone thought to name, which is
+ * no use when the question is whether the hardware has written something
+ * back that nobody expected -- a block that measures rather than acts
+ * leaves its answer somewhere in here, and there is no way to find it by
+ * guessing offsets one at a time.
+ *
+ * "staged" is the load buffer, what the driver offered. "running" is the
+ * save region, which the hardware writes at every parameter sync, so a
+ * difference between the columns is the hardware talking back.
+ */
+static int sun6i_isp_debugfs_raw_show(struct seq_file *seq, void *data)
+{
+	struct sun6i_isp_device *isp_dev = seq->private;
+	unsigned int offset;
+
+	seq_printf(seq, "%-8s %8s %8s\n", "offset", "staged", "running");
+
+	for (offset = 0; offset < SZ_1K; offset += 4) {
+		u32 load = sun6i_isp_load_read(isp_dev, offset);
+		u32 save = sun6i_isp_save_read(isp_dev, offset);
+
+		if (!load && !save)
+			continue;
+
+		seq_printf(seq, "%04x     %08x %08x%s\n", offset, load, save,
+			   load != save ? "   <-- differs" : "");
+	}
+
+	return 0;
+}
+DEFINE_SHOW_ATTRIBUTE(sun6i_isp_debugfs_raw);
+
 static void sun6i_isp_debugfs_setup(struct sun6i_isp_device *isp_dev)
 {
 	isp_dev->debugfs = debugfs_create_dir(SUN6I_ISP_NAME, NULL);
@@ -431,6 +466,8 @@ static void sun6i_isp_debugfs_setup(struct sun6i_isp_device *isp_dev)
 			    &sun6i_isp_debugfs_registers_fops);
 	debugfs_create_file("poke", 0200, isp_dev->debugfs, isp_dev,
 			    &sun6i_isp_debugfs_poke_fops);
+	debugfs_create_file("raw", 0444, isp_dev->debugfs, isp_dev,
+			    &sun6i_isp_debugfs_raw_fops);
 }
 
 static void sun6i_isp_debugfs_cleanup(struct sun6i_isp_device *isp_dev)

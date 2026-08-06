@@ -66,6 +66,12 @@ struct sun6i_isp_params_config_obc {
 	__u32	horz_pos;
 	__u32	vert_para;
 	__u32	offset_fixed;
+
+	/* Per-channel black level, in the mosaic's own order. */
+	__u32	clamp_r;
+	__u32	clamp_gr;
+	__u32	clamp_gb;
+	__u32	clamp_b;
 };
 
 struct sun6i_isp_params_config_bdnf {

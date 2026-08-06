@@ -49,6 +49,16 @@ struct sun6i_csi_bridge {
 
 	struct sun6i_csi_bridge_source	source_parallel[SUN6I_CSI_SOURCE_PARALLEL_MAX];
 	struct sun6i_csi_bridge_source	source_mipi_csi2;
+
+	/*
+	 * Whether the source was actually started, which is not the same as
+	 * whether it should have been: a pattern leaves it alone. The v4l2
+	 * core tracks each sub-device's streaming state and warns if it is
+	 * stopped without having been started, and the knob that decides this
+	 * can move while a stream is running, so remember what was done rather
+	 * than work it out again on the way down.
+	 */
+	bool				source_streaming;
 };
 
 /* Format */

@@ -1967,8 +1967,21 @@ static int hm5065_set_fmt(struct v4l2_subdev *sd,
 	 * of the processing being bypassed.
 	 */
 	if (hm5065_format_is_raw(pixfmt)) {
-		unsigned int bin = hm5065_get_max_binning(mf->width,
-							  mf->height);
+		unsigned int bin = 1;
+
+		/*
+		 * Round the request up to a readout size rather than picking
+		 * the most binning that fits strictly inside it, which is what
+		 * hm5065_get_max_binning() is for and which would make two of
+		 * the three sizes enum_frame_size() offers unreachable: asking
+		 * for exactly 1296x972 would return the full 2592x1944.
+		 */
+		if (mf->width <= HM5065_SENSOR_WIDTH / 4 &&
+		    mf->height <= HM5065_SENSOR_HEIGHT / 4)
+			bin = 4;
+		else if (mf->width <= HM5065_SENSOR_WIDTH / 2 &&
+			 mf->height <= HM5065_SENSOR_HEIGHT / 2)
+			bin = 2;
 
 		mf->width = HM5065_SENSOR_WIDTH / bin;
 		mf->height = HM5065_SENSOR_HEIGHT / bin;

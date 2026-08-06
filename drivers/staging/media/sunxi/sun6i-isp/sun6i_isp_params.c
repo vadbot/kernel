@@ -23,10 +23,21 @@ static const struct sun6i_isp_params_config sun6i_isp_params_config_default = {
 	.modules_used = SUN6I_ISP_MODULE_BAYER,
 
 	.bayer = {
-		.offset_r	= 32,
-		.offset_gr	= 32,
-		.offset_gb	= 32,
-		.offset_b	= 32,
+		/*
+		 * The pipeline loses a level by construction: the luma
+		 * coefficients sum to 16383 of 16384, so a uniform field
+		 * comes out one below what went in. These offsets are what
+		 * cancels that, and they reach the matrix divided by 16, so
+		 * 16 cancels it exactly and 32 overshoots by the same level
+		 * in the other direction.
+		 *
+		 * Measured over a 192 level sweep: at 0 the output is v - 1,
+		 * at 16 it is v, and at 32 it is v + 1.
+		 */
+		.offset_r	= 16,
+		.offset_gr	= 16,
+		.offset_gb	= 16,
+		.offset_b	= 16,
 
 		.gain_r		= 256,
 		.gain_gr	= 256,

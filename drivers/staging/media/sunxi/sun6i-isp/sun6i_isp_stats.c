@@ -96,6 +96,19 @@ static void sun6i_isp_stats_buffer_fill(struct sun6i_isp_device *isp_dev,
 		blocks |= SUN6I_ISP_STAT_AWB;
 	}
 
+	/*
+	 * The demosaic has no enable bit and always runs, and it reports by
+	 * overwriting its own configuration in the save region rather than
+	 * through the statistics DMA -- so this comes from there, not from
+	 * `base`.
+	 */
+	stats->cfa.min_rgb =
+		SUN6I_ISP_CFA_CFG0_MIN_RGB_GET(sun6i_isp_save_read(isp_dev,
+						SUN6I_ISP_CFA_CFG0_REG));
+	stats->cfa.texture = sun6i_isp_save_read(isp_dev,
+						 SUN6I_ISP_CFA_TEX_REG);
+	blocks |= SUN6I_ISP_STAT_CFA;
+
 	stats->blocks_valid = blocks;
 }
 

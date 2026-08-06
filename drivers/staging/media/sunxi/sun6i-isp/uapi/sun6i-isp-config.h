@@ -30,6 +30,7 @@
 #define SUN6I_ISP_MODULE_WB			(1U << 17)
 #define SUN6I_ISP_MODULE_DPC			(1U << 18)
 #define SUN6I_ISP_MODULE_YUV_DRC		(1U << 19)
+#define SUN6I_ISP_MODULE_OBC			(1U << 20)
 
 struct sun6i_isp_params_config_bayer {
 	__u16	offset_r;
@@ -41,6 +42,30 @@ struct sun6i_isp_params_config_bayer {
 	__u16	gain_gr;
 	__u16	gain_gb;
 	__u16	gain_b;
+};
+
+/*
+ * Optical black clamp. The hardware carries a full geometry for it -- a
+ * frame size, a valid window inside that frame, and a sprite -- because
+ * the block is meant to average a covered region of the sensor and
+ * subtract it. Nothing here has ever been exercised on this variant, so
+ * the fields are offered rather than interpreted.
+ */
+struct sun6i_isp_params_config_obc {
+	__u16	valid_width;
+	__u16	valid_height;
+	__u16	valid_start_horz;
+	__u16	valid_start_vert;
+
+	__u16	sprite_width;
+	__u16	sprite_height;
+	__u16	sprite_start_horz;
+	__u16	sprite_start_vert;
+
+	__u32	cfg;
+	__u32	horz_pos;
+	__u32	vert_para;
+	__u32	offset_fixed;
 };
 
 struct sun6i_isp_params_config_bdnf {
@@ -256,6 +281,7 @@ struct sun6i_isp_params_config {
 	struct sun6i_isp_params_config_cfa	cfa;
 	struct sun6i_isp_params_config_wb	wb;
 	struct sun6i_isp_params_config_dpc	dpc;
+	struct sun6i_isp_params_config_obc	obc;
 };
 
 /*

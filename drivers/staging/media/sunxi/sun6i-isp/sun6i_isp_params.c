@@ -433,8 +433,27 @@ sun6i_isp_params_configure_dpc(struct sun6i_isp_device *isp_dev,
 
 /*
  * The demosaic. It has no enable bit of its own and runs whatever these
- * hold, which until now was whatever they powered up as -- a direction
- * threshold of zero. The vendor programs both.
+ * hold.
+ *
+ * The vendor does not program either of them, contrary to what this
+ * comment used to claim. Its dispatch table has an entry for the
+ * demosaic, but the feature bit that would reach it, ISP_FEATURES_CFA,
+ * appears exactly once in the whole library -- in the enum defining it
+ * -- so nothing ever sets it and the entry is never called. There is no
+ * demosaic key in any of the tuning files either, and the one consumer
+ * of what the block measures, the defogger, is not built into that
+ * library at all. The vendor runs this block on its power-up values.
+ *
+ * Of the two, only the direction threshold does anything, and it is a
+ * boolean rather than a threshold: zero interpolates isotropically, any
+ * non-zero value interpolates directionally, and no value above zero
+ * behaves differently from any other. The minimum is inert -- writing it
+ * is ignored, and the field exists so the hardware can report the
+ * minimum it saw.
+ *
+ * The default of zero is deliberate. The directional mode reconstructs
+ * horizontal detail exactly and costs accuracy on vertical detail, so it
+ * is a trade rather than an improvement, and userspace makes it.
  */
 static void
 sun6i_isp_params_configure_cfa(struct sun6i_isp_device *isp_dev,

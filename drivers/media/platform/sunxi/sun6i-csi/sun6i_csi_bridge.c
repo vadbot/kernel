@@ -660,8 +660,28 @@ static const struct v4l2_subdev_internal_ops sun6i_csi_bridge_internal_ops = {
 
 /* Media Entity */
 
+/*
+ * A pattern feeds the input from memory, which makes the source no part of the
+ * pipeline: it is never started, and nothing it would put on the bus is used.
+ * Its format therefore says nothing about what will arrive, and holding the
+ * sink to it only limits the pipeline to the sizes and codes whichever sensor
+ * happens to be linked can offer -- which is exactly the limitation feeding
+ * from memory exists to remove.
+ */
+static int sun6i_csi_bridge_link_validate(struct media_link *link)
+{
+	struct v4l2_subdev *subdev =
+		media_entity_to_v4l2_subdev(link->sink->entity);
+	struct sun6i_csi_device *csi_dev = v4l2_get_subdevdata(subdev);
+
+	if (sun6i_csi_pattern_replaces_source(csi_dev))
+		return 0;
+
+	return v4l2_subdev_link_validate(link);
+}
+
 static const struct media_entity_operations sun6i_csi_bridge_entity_ops = {
-	.link_validate	= v4l2_subdev_link_validate,
+	.link_validate	= sun6i_csi_bridge_link_validate,
 };
 
 /* V4L2 Async */

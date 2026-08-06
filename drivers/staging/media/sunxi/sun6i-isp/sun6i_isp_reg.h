@@ -387,6 +387,7 @@
 #define SUN6I_ISP_CFA_CFG0_REG			0x154
 #define SUN6I_ISP_CFA_CFG0_DIR_TH(v)		((v) & GENMASK(12, 0))
 #define SUN6I_ISP_CFA_CFG0_MIN_RGB(v)		(((v) << 16) & GENMASK(25, 16))
+#define SUN6I_ISP_CFA_CFG0_MIN_RGB_GET(v)	(((v) & GENMASK(25, 16)) >> 16)
 
 /*
  * The minimum goes into three fields across two registers, the same value

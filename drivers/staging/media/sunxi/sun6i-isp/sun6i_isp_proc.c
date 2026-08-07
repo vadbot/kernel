@@ -16,6 +16,23 @@
 #include "sun6i_isp_proc.h"
 #include "sun6i_isp_reg.h"
 
+/*
+ * MODE bit 17 selects the sharpening mode, and this driver has always
+ * written 1 -- so every measurement ever taken of the sharpening block on
+ * this part describes mode 1 and nothing is known about mode 0. It cannot
+ * be reached from the poke interface: MODE is staged, written into the
+ * load buffer here at stream start, and a poke to the live copy is
+ * overwritten at the next parameter sync.
+ *
+ * A module parameter rather than a config field because the hardware only
+ * latches this at a frontend start, so there is nothing to be gained from
+ * being able to change it per frame.
+ */
+static unsigned int sun6i_isp_sharp_mode = 1;
+module_param_named(sharp_mode, sun6i_isp_sharp_mode, uint, 0644);
+MODULE_PARM_DESC(sharp_mode, "sharpening mode written to MODE bit 17");
+
+
 /* Helpers */
 
 void sun6i_isp_proc_dimensions(struct sun6i_isp_device *isp_dev,
@@ -299,7 +316,7 @@ void sun6i_isp_proc_configure(struct sun6i_isp_device *isp_dev)
 	sun6i_isp_load_write(isp_dev, SUN6I_ISP_MODE_REG,
 			     SUN6I_ISP_MODE_INPUT_FMT(format->input_format) |
 			     SUN6I_ISP_MODE_INPUT_YUV_SEQ(format->input_yuv_seq) |
-			     SUN6I_ISP_MODE_SHARP(1) |
+			     SUN6I_ISP_MODE_SHARP(sun6i_isp_sharp_mode) |
 			     SUN6I_ISP_MODE_HIST(2));
 }
 

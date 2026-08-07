@@ -416,6 +416,65 @@ static ssize_t sun6i_isp_debugfs_poke_write(struct file *file,
 	return count;
 }
 
+/*
+ * The same thing, into the load buffer instead of the register file.
+ *
+ * "poke" writes the live register, which the hardware overwrites from the
+ * load region at the next parameter sync -- so for any register the
+ * driver stages, a poke lasts at most one frame. That covers a pipeline
+ * which is not loading at all, and nothing else.
+ *
+ * Two kinds of question need the other behaviour. A register the driver
+ * writes once at stream start and never again, MODE being the one that
+ * matters -- its sharpening mode select at bit 17 has never been anything
+ * but 1. And the bits of a staged register that no config field reaches:
+ * SAP_CFG [15:12] between level and min, which reads back as storage but
+ * whose effect is unknown, and the same question for every block still to
+ * be audited.
+ *
+ * Written here the value survives every sync until the driver itself
+ * rewrites that register, which for an unnamed field is never.
+ */
+static ssize_t sun6i_isp_debugfs_load_poke_write(struct file *file,
+						 const char __user *buffer,
+						 size_t count, loff_t *ppos)
+{
+	struct sun6i_isp_device *isp_dev = file->private_data;
+	unsigned int offset, value;
+	char buf[64];
+
+	if (count >= sizeof(buf))
+		return -EINVAL;
+	if (copy_from_user(buf, buffer, count))
+		return -EFAULT;
+	buf[count] = '\0';
+
+	if (sscanf(buf, "%i %i", &offset, &value) != 2)
+		return -EINVAL;
+
+	if (offset >= SZ_4K || (offset & 3))
+		return -EINVAL;
+
+	/*
+	 * No pm_runtime_get here: this is DRAM the driver owns, not the
+	 * device, and it is readable and writable whether or not the
+	 * hardware is powered.
+	 */
+	if (!isp_dev->tables.load.data)
+		return -ENODEV;
+
+	sun6i_isp_load_write(isp_dev, offset, value);
+
+	return count;
+}
+
+static const struct file_operations sun6i_isp_debugfs_load_poke_fops = {
+	.owner		= THIS_MODULE,
+	.open		= simple_open,
+	.write		= sun6i_isp_debugfs_load_poke_write,
+	.llseek		= noop_llseek,
+};
+
 static const struct file_operations sun6i_isp_debugfs_poke_fops = {
 	.owner		= THIS_MODULE,
 	.open		= simple_open,
@@ -466,6 +525,8 @@ static void sun6i_isp_debugfs_setup(struct sun6i_isp_device *isp_dev)
 			    &sun6i_isp_debugfs_registers_fops);
 	debugfs_create_file("poke", 0200, isp_dev->debugfs, isp_dev,
 			    &sun6i_isp_debugfs_poke_fops);
+	debugfs_create_file("load_poke", 0200, isp_dev->debugfs, isp_dev,
+			    &sun6i_isp_debugfs_load_poke_fops);
 	debugfs_create_file("raw", 0444, isp_dev->debugfs, isp_dev,
 			    &sun6i_isp_debugfs_raw_fops);
 }

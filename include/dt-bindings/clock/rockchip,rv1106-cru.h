@@ -303,4 +303,6 @@
 #define PCLK_CPU_ROOT		286
 #define CLK_RTC32K_FRAC		287
 
+#define SCLK_IN_SPI1		288
+
 #endif

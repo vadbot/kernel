@@ -533,6 +533,8 @@ struct rkisp1_device {
 	const struct rkisp1_info *info;
 	int irqs[RKISP1_NUM_IRQS];
 	bool irqs_enabled;
+	struct regmap *qos[2];
+	unsigned int qos_count;
 };
 
 /*

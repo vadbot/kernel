@@ -136,17 +136,28 @@ static int sun4i_clkevt_set_periodic(struct clock_event_device *evt)
 
 static int sun4i_clkevt_check_armed(void __iomem *base, u8 timer)
 {
+	u32 cnt;
+	int i;
+
 	if (sun4i_clkevt_wait_reload(base, timer))
 		return -ETIME;
 
-	/* Single mode clears the enable bit once the interval is reached. */
-	if (!(readl(base + TIMER_CTL_REG(timer)) & TIMER_CTL_ENABLE))
-		return -ETIME;
+	/*
+	 * A register read takes several source clock periods, so a live
+	 * counter is seen moving within a poll or two.
+	 */
+	cnt = readl(base + TIMER_CNTVAL_REG(timer));
+	for (i = 0; i < TIMER_RELOAD_MAX_POLL; i++) {
+		if (readl(base + TIMER_CNTVAL_REG(timer)) != cnt)
+			return 0;
+		cpu_relax();
+	}
 
-	if (!readl(base + TIMER_CNTVAL_REG(timer)))
-		return -ETIME;
+	/* A short interval may have expired already; the irq is latched. */
+	if (readl(base + TIMER_IRQ_ST_REG) & TIMER_IRQ_CLEAR(timer))
+		return 0;
 
-	return 0;
+	return -ETIME;
 }
 
 static int sun4i_clkevt_next_event(unsigned long evt,

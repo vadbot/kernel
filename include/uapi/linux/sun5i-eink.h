@@ -23,6 +23,24 @@
 #define SUN5I_EINK_FMT_IDX8	v4l2_fourcc('E', 'P', 'D', '8')
 #define SUN5I_EINK_FMT_PIN32	v4l2_fourcc('E', 'P', 'D', 'W')
 
+/*
+ * Every queued buffer starts with this header; the frame itself
+ * (bytesperline * height) follows at SUN5I_EINK_HDR_SIZE. A buffer
+ * with a bad magic or version is rejected at QBUF time.
+ */
+#define SUN5I_EINK_HDR_MAGIC	0x46445045	/* "EPDF" */
+#define SUN5I_EINK_HDR_SIZE	64
+
+struct sun5i_eink_frame_hdr {
+	__u32 magic;		/* SUN5I_EINK_HDR_MAGIC */
+	__u32 version;		/* 0 */
+	__s32 vcom_uv;		/* VCOM magnitude while this frame scans;
+				   0 = keep the current value */
+	__u32 repeat;		/* scan this frame 1 + repeat times */
+	__u32 flags;		/* must be 0 */
+	__u32 reserved[11];	/* pads to SUN5I_EINK_HDR_SIZE */
+};
+
 struct sun5i_eink_palette {
 	__u32 lut[256];		/* index -> DEBE output word (pin states) */
 };

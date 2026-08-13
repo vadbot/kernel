@@ -205,10 +205,14 @@ static int sun4i_clkevt_next_event(unsigned long evt,
 				   struct clock_event_device *clkevt)
 {
 	struct timer_of *to = to_timer_of(clkevt);
+	unsigned long delay;
 	int ret;
 
+	/* The timer never fires with a zero interval. */
+	delay = evt > TIMER_SYNC_TICKS + 1 ? evt - TIMER_SYNC_TICKS : 1;
+
 	sun4i_clkevt_time_stop(timer_of_base(to), 0);
-	sun4i_clkevt_time_setup(timer_of_base(to), 0, evt - TIMER_SYNC_TICKS);
+	sun4i_clkevt_time_setup(timer_of_base(to), 0, delay);
 	sun4i_clkevt_time_start(timer_of_base(to), 0, false);
 
 	ret = sun4i_clkevt_check_armed(timer_of_base(to), 0);

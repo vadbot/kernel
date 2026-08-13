@@ -302,10 +302,12 @@ static void eink_debe_setup(struct eink_dev *eink, struct eink_buffer *buf)
 	regmap_write(be, SUN4I_BACKEND_LAYLINEWIDTH_REG(0),
 		     eink->pix.bytesperline * 8);
 
-	regmap_write(be, SUN4I_BACKEND_ATTCTL_REG0(0),
-		     SUN4I_BACKEND_ATTCTL_REG0_LAY_WORKMOD(0) |
-		     SUN4I_BACKEND_ATTCTL_REG0_LAY_PIPESEL(0) |
-		     SUN4I_BACKEND_ATTCTL_REG0_LAY_PRISEL(3));
+	/* The vendor epdc value, verbatim: global alpha 0xff + enable is
+	 * REQUIRED - the palette RAM stores only 24 bits, so per-pixel
+	 * alpha reads as 0 and without the global override the layer
+	 * blends fully transparent over the backcolor: every pin stays
+	 * low and the panel never reacts. */
+	regmap_write(be, SUN4I_BACKEND_ATTCTL_REG0(0), 0xff400301);
 	regmap_write(be, SUN4I_BACKEND_ATTCTL_REG1(0),
 		     SUN4I_BACKEND_LAY_FBFMT_8BPP);
 

@@ -139,8 +139,12 @@
 #define SUN4I_BACKEND_LAY_FBFMT_8BPP				(3 << 8)
 #define SUN4I_BACKEND_LAY_FBFMT_XRGB8888			(9 << 8)
 
-/* 256 x u32 palette RAM for <=8bpp layer formats */
-#define SUN4I_BACKEND_PALETTE_REG		0x4400
+/*
+ * 256 x u32 pipe0 palette table, used by layers in the Index working
+ * mode. NOT at 0x4400 - that's the gamma table; the layer palette
+ * tables are per pipe: pipe0 0x5000-0x53ff, pipe1 0x5400-0x57ff.
+ */
+#define SUN4I_BACKEND_PALETTE_REG		0x5000
 
 // }}}
 

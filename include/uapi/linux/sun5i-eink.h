@@ -14,6 +14,15 @@
 #include <linux/types.h>
 #include <linux/videodev2.h>
 
+/*
+ * Pixel formats: one buffer element per dot clock.
+ *   EPD8: one byte, resolved to a 32-bit pin word through the
+ *         palette uploaded with SUN5I_EINK_S_PALETTE
+ *   EPDW: one 32-bit pin word directly (bit N drives LCD pin N)
+ */
+#define SUN5I_EINK_FMT_IDX8	v4l2_fourcc('E', 'P', 'D', '8')
+#define SUN5I_EINK_FMT_PIN32	v4l2_fourcc('E', 'P', 'D', 'W')
+
 struct sun5i_eink_palette {
 	__u32 lut[256];		/* index -> DEBE output word (pin states) */
 };

@@ -646,15 +646,12 @@ config FB_ATMEL
 	  This enables support for the AT91 LCD Controller.
 
 config FB_SUN5I_EINK
-	tristate "eInk display Framebuffer Support (A13 based eBook readers)"
-	depends on FB
-	select FB_MODE_HELPERS
-	select FB_CFB_FILLRECT
-	select FB_CFB_COPYAREA
-	select FB_CFB_IMAGEBLIT
-	select BITREVERSE
+	tristate "eInk display V4L2 output support (A13 based eBook readers)"
+	depends on VIDEO_DEV
+	select VIDEOBUF2_DMA_CONTIG
 	help
-	  This driver supports PocketBook Touch Lux 3 e-paper display.
+	  V4L2 output driver scanning userspace-composed frames to the
+	  e-paper panel of the PocketBook Touch Lux 3.
 
 
 config FB_NVIDIA

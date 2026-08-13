@@ -137,6 +137,7 @@
 
 #define SUN4I_BACKEND_ATTCTL_REG1(l)		(0x8a0 + (0x4 * (l)))
 #define SUN4I_BACKEND_LAY_FBFMT_8BPP				(3 << 8)
+#define SUN4I_BACKEND_LAY_FBFMT_XRGB8888			(9 << 8)
 
 /* 256 x u32 palette RAM for <=8bpp layer formats */
 #define SUN4I_BACKEND_PALETTE_REG		0x4400
@@ -290,6 +291,7 @@ static dma_addr_t eink_buf_addr(struct eink_buffer *buf)
 static void eink_debe_setup(struct eink_dev *eink, struct eink_buffer *buf)
 {
 	struct regmap *be = eink->be_regs;
+	bool pin32 = eink->pix.pixelformat == SUN5I_EINK_FMT_PIN32;
 	u32 w = eink->pix.width, h = eink->pix.height;
 
 	regmap_write(be, SUN4I_BACKEND_DISSIZE_REG,
@@ -309,9 +311,12 @@ static void eink_debe_setup(struct eink_dev *eink, struct eink_buffer *buf)
 	 * low and the panel never reacts. */
 	regmap_write(be, SUN4I_BACKEND_ATTCTL_REG0(0), 0xff400301);
 	regmap_write(be, SUN4I_BACKEND_ATTCTL_REG1(0),
-		     SUN4I_BACKEND_LAY_FBFMT_8BPP);
+		     pin32 ? SUN4I_BACKEND_LAY_FBFMT_XRGB8888 :
+			     SUN4I_BACKEND_LAY_FBFMT_8BPP);
 
-	regmap_bulk_write(be, SUN4I_BACKEND_PALETTE_REG, eink->palette, 256);
+	if (!pin32)
+		regmap_bulk_write(be, SUN4I_BACKEND_PALETTE_REG,
+				  eink->palette, 256);
 
 	eink_debe_set_address(eink, eink_buf_addr(buf));
 }
@@ -625,23 +630,29 @@ static int eink_querycap(struct file *file, void *fh,
 static int eink_enum_fmt_vid_out(struct file *file, void *fh,
 				 struct v4l2_fmtdesc *f)
 {
-	if (f->index)
-		return -EINVAL;
-
-	f->pixelformat = V4L2_PIX_FMT_GREY;
-	return 0;
+	switch (f->index) {
+	case 0:
+		f->pixelformat = SUN5I_EINK_FMT_IDX8;
+		return 0;
+	case 1:
+		f->pixelformat = SUN5I_EINK_FMT_PIN32;
+		return 0;
+	}
+	return -EINVAL;
 }
 
 static void eink_fixup_fmt(struct v4l2_pix_format *pix)
 {
-	pix->pixelformat = V4L2_PIX_FMT_GREY;
+	if (pix->pixelformat != SUN5I_EINK_FMT_PIN32)
+		pix->pixelformat = SUN5I_EINK_FMT_IDX8;
 	pix->field = V4L2_FIELD_NONE;
 	pix->colorspace = V4L2_COLORSPACE_RAW;
 
 	/* DEBE fetches 32-bit words; keep the row stride word-aligned */
 	pix->width = clamp(round_up(pix->width, 4), 8u, (u32)EINK_MAX_WIDTH);
 	pix->height = clamp(pix->height, 1u, (u32)EINK_MAX_HEIGHT);
-	pix->bytesperline = pix->width;
+	pix->bytesperline = pix->width *
+		(pix->pixelformat == SUN5I_EINK_FMT_PIN32 ? 4 : 1);
 	pix->sizeimage = pix->bytesperline * pix->height;
 }
 

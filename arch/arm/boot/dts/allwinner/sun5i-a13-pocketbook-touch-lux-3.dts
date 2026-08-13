@@ -28,8 +28,11 @@
 		enable-gpios = <&pio 1 4 GPIO_ACTIVE_HIGH>; /* PB4 */
 		/* no brightness-levels: the driver generates a fine
 		 * CIE 1931 perceptually uniform table (as on the
-		 * PinePhone); tune lth-brightness if the first steps
-		 * turn out dark */
+		 * PinePhone); the boost regulator starts reacting at
+		 * ~11% duty (measured: light from CIE step 1250/3124,
+		 * lightness 0.40 -> ((40+16)/116)^3 = 0.113), so the
+		 * curve is offset to start there */
+		lth-brightness = <13>;
 		power-supply = <&reg_vcc3v3>;
 	};
 

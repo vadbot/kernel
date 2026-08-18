@@ -277,6 +277,28 @@ static const struct nci_driver_ops nxp_nci_core_ops[] = {
 	},
 };
 
+/*
+ * Complete the request for a proprietary command. The generic core has
+ * no handler for a proprietary (GID 0xF) response, so without this the
+ * command sent from .post_setup never completes and blocks bring-up for
+ * a full command timeout.
+ */
+static int nxp_nci_prop_rsp(struct nci_dev *ndev, struct sk_buff *skb)
+{
+	__u8 status = skb->data[0];
+
+	nci_req_complete(ndev, status);
+	return 0;
+}
+
+static const struct nci_driver_ops nxp_nci_prop_ops[] = {
+	{
+		/* NXP_ACT_PROP_EXTN */
+		.opcode = nci_opcode_pack(NCI_GID_PROPRIETARY, 0x02),
+		.rsp = nxp_nci_prop_rsp,
+	},
+};
+
 static const struct nci_ops nxp_nci_ops = {
 	.open = nxp_nci_open,
 	.close = nxp_nci_close,
@@ -286,6 +308,8 @@ static const struct nci_ops nxp_nci_ops = {
 	.get_rfprotocol = nxp_nci_get_rfprotocol,
 	.core_ops = nxp_nci_core_ops,
 	.n_core_ops = ARRAY_SIZE(nxp_nci_core_ops),
+	.prop_ops = nxp_nci_prop_ops,
+	.n_prop_ops = ARRAY_SIZE(nxp_nci_prop_ops),
 };
 
 int nxp_nci_probe(void *phy_id, struct device *pdev,

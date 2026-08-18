@@ -178,6 +178,12 @@ static const __u8 nxp_nci_core_conf[] = {
 	0x18, 0x01, 0x01,
 };
 
+/* NXP_NFC_PROFILE_EXTN - CORE_SET_CONFIG payload: select NFC Forum profile */
+static const __u8 nxp_nci_nfc_profile_extn[] = {
+	0x01,
+	0xA0, 0x44, 0x01, 0x00,
+};
+
 static int nxp_nci_post_setup(struct nci_dev *ndev)
 {
 	int r;
@@ -187,6 +193,14 @@ static int nxp_nci_post_setup(struct nci_dev *ndev)
 	if (r < 0)
 		nfc_err(&ndev->nfc_dev->dev,
 			"failed to enable NXP proprietary extensions: %d\n", r);
+
+	/* NXP_NFC_PROFILE_EXTN */
+	r = nci_core_cmd(ndev, NCI_OP_CORE_SET_CONFIG_CMD,
+			 sizeof(nxp_nci_nfc_profile_extn),
+			 nxp_nci_nfc_profile_extn);
+	if (r < 0)
+		nfc_err(&ndev->nfc_dev->dev,
+			"failed to apply NXP NFC profile: %d\n", r);
 
 	/* NXP_CORE_CONF_EXTN */
 	r = nci_core_cmd(ndev, NCI_OP_CORE_SET_CONFIG_CMD,

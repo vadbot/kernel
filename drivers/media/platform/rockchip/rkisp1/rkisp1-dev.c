@@ -422,6 +422,16 @@ static int rkisp1_create_links(struct rkisp1_device *rkisp1)
 					    MEDIA_LNK_FL_ENABLED);
 		if (ret)
 			return ret;
+
+		/* ... and to the additional-data capture node. */
+		ret = media_create_pad_link(&rkisp1->csi.sd.entity,
+					    RKISP1_CSI_PAD_SRC,
+					    &rkisp1->addata.vnode.vdev.entity,
+					    0,
+					    MEDIA_LNK_FL_ENABLED |
+					    MEDIA_LNK_FL_IMMUTABLE);
+		if (ret)
+			return ret;
 	}
 
 	/* create ISP->RSZ->CAP links */
@@ -465,8 +475,10 @@ static int rkisp1_create_links(struct rkisp1_device *rkisp1)
 
 static void rkisp1_entities_unregister(struct rkisp1_device *rkisp1)
 {
-	if (rkisp1_has_feature(rkisp1, MIPI_CSI2))
+	if (rkisp1_has_feature(rkisp1, MIPI_CSI2)) {
+		rkisp1_addata_unregister(rkisp1);
 		rkisp1_csi_unregister(rkisp1);
+	}
 	rkisp1_params_unregister(rkisp1);
 	rkisp1_stats_unregister(rkisp1);
 	rkisp1_capture_devs_unregister(rkisp1);
@@ -500,6 +512,10 @@ static int rkisp1_entities_register(struct rkisp1_device *rkisp1)
 
 	if (rkisp1_has_feature(rkisp1, MIPI_CSI2)) {
 		ret = rkisp1_csi_register(rkisp1);
+		if (ret)
+			goto error;
+
+		ret = rkisp1_addata_register(rkisp1);
 		if (ret)
 			goto error;
 	}

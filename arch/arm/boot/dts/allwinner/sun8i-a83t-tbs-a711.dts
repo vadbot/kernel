@@ -377,7 +377,7 @@
 		compatible = "nxp,nxp-nci-i2c";
 		reg = <0x28>;
 		interrupt-parent = <&r_pio>;
-		interrupts = <0 6 IRQ_TYPE_LEVEL_HIGH>; /* PL6 */
+		interrupts = <0 6 IRQ_TYPE_EDGE_RISING>; /* PL6 */
 		enable-gpios = <&pio 3 2 GPIO_ACTIVE_HIGH>; /* PD2 */
 		firmware-gpios = <&pio 3 3 GPIO_ACTIVE_HIGH>; /* PD3 */
 	};

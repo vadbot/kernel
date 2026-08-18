@@ -341,15 +341,21 @@
 
 /* MIPI_CTRL */
 #define RKISP1_CIF_MIPI_CTRL_OUTPUT_ENA			BIT(0)
+#define RKISP1_CIF_MIPI_CTRL_FLUSH_FIFO			BIT(1)
 #define RKISP1_CIF_MIPI_CTRL_SHUTDOWNLANES(a)		(((a) & 0xf) << 8)
 #define RKISP1_CIF_MIPI_CTRL_NUM_LANES(a)		(((a) & 0x3) << 12)
 #define RKISP1_CIF_MIPI_CTRL_ERR_SOT_HS_SKIP		BIT(16)
 #define RKISP1_CIF_MIPI_CTRL_ERR_SOT_SYNC_HS_SKIP	BIT(17)
 #define RKISP1_CIF_MIPI_CTRL_CLOCKLANE_ENA		BIT(18)
 
-/* MIPI_DATA_SEL */
+/* MIPI_STATUS */
+#define RKISP1_CIF_MIPI_STATUS_ADD_DATA_AVAIL		BIT(0)
+
+/* MIPI_DATA_SEL, MIPI_ADD_DATA_SEL_n */
 #define RKISP1_CIF_MIPI_DATA_SEL_VC(a)			(((a) & 0x3) << 6)
 #define RKISP1_CIF_MIPI_DATA_SEL_DT(a)			(((a) & 0x3f) << 0)
+/* reset value of the ADD_DATA_SEL registers: VC 3, DT 0x3f, matches nothing */
+#define RKISP1_CIF_MIPI_ADD_DATA_SEL_DISABLED		0xff
 
 /* MIPI_IMSC, MIPI_RIS, MIPI_MIS, MIPI_ICR, MIPI_ISR */
 #define RKISP1_CIF_MIPI_SYNC_FIFO_OVFLW(a)		(((a) & 0xf) << 0)
@@ -363,6 +369,12 @@
 #define RKISP1_CIF_MIPI_ERR_CS				BIT(23)
 #define RKISP1_CIF_MIPI_FRAME_END			BIT(24)
 #define RKISP1_CIF_MIPI_ADD_DATA_OVFLW			BIT(25)
+/*
+ * Additional-data FIFO fill-level condition: asserts while the fill is at
+ * or above the ADD_DATA_FILL_LEVEL threshold and latches in RIS until
+ * cleared. Never unmask it: with the condition standing, the interrupt
+ * cannot be silenced and storms the shared line.
+ */
 #define RKISP1_CIF_MIPI_ADD_DATA_WATER_MARK		BIT(26)
 
 #define RKISP1_CIF_MIPI_ERR_CSI  (RKISP1_CIF_MIPI_ERR_PROTOCOL | \
@@ -1100,7 +1112,14 @@
 #define RKISP1_CIF_MIPI_ADD_DATA_SEL_3		(RKISP1_CIF_MIPI_BASE + 0x0000002c)
 #define RKISP1_CIF_MIPI_ADD_DATA_SEL_4		(RKISP1_CIF_MIPI_BASE + 0x00000030)
 #define RKISP1_CIF_MIPI_ADD_DATA_FIFO		(RKISP1_CIF_MIPI_BASE + 0x00000034)
-#define RKISP1_CIF_MIPI_FIFO_FILL_LEVEL		(RKISP1_CIF_MIPI_BASE + 0x00000038)
+/*
+ * Fill-level threshold for the ADD_DATA_WATER_MARK condition, in bytes,
+ * dword-aligned (bits [1:0] are hardwired to zero). The 13-bit field spans
+ * exactly the 8 KB FIFO; the TRM's "level in dwords" refers to the
+ * granularity, not the unit (measured: a threshold of 0x1000 trips at
+ * 4 KB of fill, which as dwords would be unreachable).
+ */
+#define RKISP1_CIF_MIPI_ADD_DATA_FILL_LEVEL	(RKISP1_CIF_MIPI_BASE + 0x00000038)
 #define RKISP1_CIF_MIPI_COMPRESSED_MODE		(RKISP1_CIF_MIPI_BASE + 0x0000003c)
 #define RKISP1_CIF_MIPI_FRAME			(RKISP1_CIF_MIPI_BASE + 0x00000040)
 #define RKISP1_CIF_MIPI_GEN_SHORT_DT		(RKISP1_CIF_MIPI_BASE + 0x00000044)

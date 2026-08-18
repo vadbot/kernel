@@ -1150,6 +1150,12 @@ irqreturn_t rkisp1_isp_isr(int irq, void *ctx)
 		rkisp1->isp.frame_active = false;
 		rkisp1->debug.complete_frames++;
 
+		/*
+		 * The MIPI receiver is quiet now - the only safe time to
+		 * pop its additional-data FIFO.
+		 */
+		rkisp1_addata_frame_isr(rkisp1);
+
 		/* New frame from the sensor received */
 		isp_ris = rkisp1_read(rkisp1, RKISP1_CIF_ISP_RIS);
 		if (isp_ris & RKISP1_STATS_MEAS_MASK)

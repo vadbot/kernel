@@ -1523,6 +1523,16 @@ static int sunxi_mmc_runtime_suspend(struct device *dev)
 	 * Disabling the irq  will prevent this.
 	 */
 	disable_irq(host->irq);
+
+	/*
+	 * Stop the card clock the way the controller wants it stopped. Every
+	 * other clock change goes through the update-clock command; gating the
+	 * module clock below would otherwise truncate CCLK mid-cycle. We are
+	 * powering the block down either way, so a failure here is only worth
+	 * the message oclk_onoff() already prints.
+	 */
+	sunxi_mmc_oclk_onoff(host, 0);
+
 	sunxi_mmc_reset_host(host);
 	sunxi_mmc_disable(host);
 

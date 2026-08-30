@@ -161,6 +161,18 @@
 		#size-cells = <1>;
 		ranges;
 
+		/*
+		 * This region groups the following GRF blocks:
+		 *
+		 * PERI_GRF	0xff000000
+		 * VENC_GRF	0xff010000
+		 * NPU_GRF	0xff018000
+		 * PMU_GRF	0xff020000
+		 * DDR_GRF	0xff030000
+		 * CORE_GRF	0xff040000
+		 * VI_GRF	0xff050000
+		 * VO_GRF	0xff060000
+		 */
 		grf: syscon@ff000000 {
 			compatible = "rockchip,rv1106-grf", "syscon";
 			reg = <0xff000000 0x68000>;

@@ -256,6 +256,18 @@
 			reg = <0xff000000 0x68000>;
 		};
 
+		rtc: rtc@ff1c0000 {
+			compatible = "rockchip,rv1106-rtc";
+			reg = <0xff1c0000 0x1000>;
+			interrupts = <GIC_SPI 98 IRQ_TYPE_LEVEL_HIGH>;
+			rockchip,grf = <&grf>;
+			clocks = <&cru PCLK_VI_RTC_PHY>, <&cru PCLK_VI_RTC_TEST>;
+			clock-names = "pclk_phy", "pclk_test";
+			assigned-clocks = <&cru PCLK_VI_RTC_PHY>;
+			assigned-clock-rates = <24000000>;
+			status = "disabled";
+		};
+
 		gic: interrupt-controller@ff1f0000 {
 			compatible = "arm,gic-400";
 			reg = <0xff1f1000 0x1000>,

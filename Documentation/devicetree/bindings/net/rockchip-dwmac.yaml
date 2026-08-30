@@ -156,6 +156,7 @@ allOf:
               enum:
                 - rockchip,rk3506-gmac
                 - rockchip,rk3528-gmac
+                - rockchip,rv1106-gmac
     then:
       properties:
         clocks:

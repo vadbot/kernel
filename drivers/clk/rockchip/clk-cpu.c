@@ -460,6 +460,73 @@ static int rockchip_cpuclk_multi_pll_notifier_cb(struct notifier_block *nb,
 	return notifier_from_errno(ret);
 }
 
+/*
+ * Rate determination that prefers the highest-numbered parent able to
+ * produce the requested rate exactly. The PVTPLL input comes last on
+ * every SoC using this helper, so this keeps the CPU on the adaptive
+ * ring oscillator for every rate it has ring settings for, instead of
+ * the tie going to the PLL path (parent 0) and the first cpufreq
+ * transition moving the CPU off the PVTPLL for good. Rates only the
+ * PLL path can serve (the low OPPs) still fall back to it, and an
+ * unregistered parent (no PVTPLL driver) is skipped entirely.
+ */
+static int rockchip_cpuclk_multi_pll_determine_rate(struct clk_hw *hw,
+						    struct clk_rate_request *req)
+{
+	unsigned int num_parents = clk_hw_get_num_parents(hw);
+	struct clk_hw *best_parent = NULL;
+	unsigned long best = 0;
+	unsigned int i;
+
+	for (i = num_parents; i-- > 0; ) {
+		struct clk_hw *parent = clk_hw_get_parent_by_index(hw, i);
+		unsigned long rate;
+
+		if (!parent)
+			continue;
+
+		rate = clk_hw_round_rate(parent, req->rate);
+		if (!rate)
+			continue;
+
+		if (rate == req->rate) {
+			best_parent = parent;
+			best = rate;
+			break;
+		}
+
+		if (rate <= req->rate && rate > best) {
+			best_parent = parent;
+			best = rate;
+		}
+	}
+
+	if (!best_parent)
+		return -EINVAL;
+
+	req->best_parent_hw = best_parent;
+	req->best_parent_rate = best;
+	req->rate = best;
+
+	return 0;
+}
+
+static u8 rockchip_cpuclk_multi_pll_get_parent(struct clk_hw *hw)
+{
+	return clk_mux_ops.get_parent(hw);
+}
+
+static int rockchip_cpuclk_multi_pll_set_parent(struct clk_hw *hw, u8 index)
+{
+	return clk_mux_ops.set_parent(hw, index);
+}
+
+static const struct clk_ops rockchip_cpuclk_multi_pll_mux_ops = {
+	.determine_rate = rockchip_cpuclk_multi_pll_determine_rate,
+	.get_parent = rockchip_cpuclk_multi_pll_get_parent,
+	.set_parent = rockchip_cpuclk_multi_pll_set_parent,
+};
+
 struct clk *rockchip_clk_register_cpuclk_multi_pll(const char *name,
 						   const char *const *parent_names,
 						   u8 num_parents, void __iomem *base,
@@ -489,7 +556,7 @@ struct clk *rockchip_clk_register_cpuclk_multi_pll(const char *name,
 		mux->flags = mux_flags;
 		mux->lock = lock;
 		mux_ops = (mux_flags & CLK_MUX_READ_ONLY) ? &clk_mux_ro_ops
-							: &clk_mux_ops;
+					: &rockchip_cpuclk_multi_pll_mux_ops;
 	}
 
 	if (div_width > 0) {

@@ -100,6 +100,7 @@ static struct rockchip_cpuclk_rate_table rk3506_cpuclk_rates[] __initdata = {
 	RK3506_CPUCLK_RATE(903168000, 1, 7),
 	RK3506_CPUCLK_RATE(800000000, 1, 6),
 	RK3506_CPUCLK_RATE(750000000, 1, 5),
+	RK3506_CPUCLK_RATE(600000000, 1, 4),
 	RK3506_CPUCLK_RATE(589824000, 1, 4),
 	RK3506_CPUCLK_RATE(400000000, 1, 3),
 	RK3506_CPUCLK_RATE(200000000, 1, 1),
@@ -164,7 +165,8 @@ static struct rockchip_pll_clock rk3506_pll_clks[] __initdata = {
 };
 
 static struct rockchip_clk_branch rk3506_armclk __initdata =
-	MUX(ARMCLK, "armclk", mux_armclk_p, CLK_IS_CRITICAL | CLK_SET_RATE_PARENT,
+	MUX(ARMCLK, "armclk", mux_armclk_p, CLK_IS_CRITICAL | CLK_SET_RATE_PARENT |
+			CLK_SET_RATE_NO_REPARENT,
 			RK3506_CLKSEL_CON(15), 8, 1, MFLAGS);
 
 static struct rockchip_clk_branch rk3506_clk_branches[] __initdata = {
@@ -178,7 +180,7 @@ static struct rockchip_clk_branch rk3506_clk_branches[] __initdata = {
 			RK3506_CLKGATE_CON(0), 2, GFLAGS),
 	GATE(CLK_V0PLL_GATE, "clk_v0pll_gate", "v0pll", CLK_IS_CRITICAL,
 			RK3506_CLKGATE_CON(0), 3, GFLAGS),
-	GATE(CLK_V1PLL_GATE, "clk_v1pll_gate", "v1pll", 0,
+	GATE(CLK_V1PLL_GATE, "clk_v1pll_gate", "v1pll", CLK_SET_RATE_PARENT,
 			RK3506_CLKGATE_CON(0), 4, GFLAGS),
 	COMPOSITE_NOMUX(CLK_GPLL_DIV, "clk_gpll_div", "clk_gpll_gate", CLK_IS_CRITICAL,
 			RK3506_CLKSEL_CON(0), 6, 4, DFLAGS,
@@ -242,7 +244,8 @@ static struct rockchip_clk_branch rk3506_clk_branches[] __initdata = {
 			RK3506_CLKGATE_CON(1), 5, GFLAGS),
 
 	/* core */
-	COMPOSITE_NOGATE(0, "armclk_pll", gpll_v0pll_v1pll_g_parents_p, CLK_IS_CRITICAL,
+	COMPOSITE_NOGATE(0, "armclk_pll", gpll_v0pll_v1pll_g_parents_p, CLK_IS_CRITICAL |
+			CLK_SET_RATE_PARENT | CLK_SET_RATE_NO_REPARENT,
 			RK3506_CLKSEL_CON(15), 5, 2, MFLAGS, 0, 5, DFLAGS),
 	COMPOSITE_NOMUX(ACLK_CORE_ROOT, "aclk_core_root", "armclk", CLK_IGNORE_UNUSED,
 			RK3506_CLKSEL_CON(15), 9, 4, DFLAGS | CLK_DIVIDER_READ_ONLY,

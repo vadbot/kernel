@@ -707,6 +707,8 @@
 			clock-names = "biu", "ciu", "ciu-drive", "ciu-sample";
 			fifo-depth = <0x100>;
 			max-frequency = <200000000>;
+			pinctrl-names = "default";
+			pinctrl-0 = <&emmc_clk &emmc_cmd &emmc_bus8>;
 			status = "disabled";
 		};
 
@@ -719,6 +721,8 @@
 			clock-names = "biu", "ciu", "ciu-drive", "ciu-sample";
 			fifo-depth = <0x100>;
 			max-frequency = <200000000>;
+			pinctrl-names = "default";
+			pinctrl-0 = <&sdmmc0_clk &sdmmc0_cmd &sdmmc0_det &sdmmc0_bus4>;
 			status = "disabled";
 		};
 
@@ -728,6 +732,8 @@
 			interrupts = <GIC_SPI 53 IRQ_TYPE_LEVEL_HIGH>;
 			clocks = <&cru SCLK_SFC>, <&cru HCLK_SFC>;
 			clock-names = "clk_sfc", "hclk_sfc";
+			pinctrl-names = "default";
+			pinctrl-0 = <&fspi_pins &fspi_cs0>;
 			#address-cells = <1>;
 			#size-cells = <0>;
 			status = "disabled";

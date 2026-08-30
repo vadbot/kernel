@@ -165,8 +165,7 @@ static struct rockchip_pll_clock rk3506_pll_clks[] __initdata = {
 };
 
 static struct rockchip_clk_branch rk3506_armclk __initdata =
-	MUX(ARMCLK, "armclk", mux_armclk_p, CLK_IS_CRITICAL | CLK_SET_RATE_PARENT |
-			CLK_SET_RATE_NO_REPARENT,
+	MUX(ARMCLK, "armclk", mux_armclk_p, CLK_IS_CRITICAL | CLK_SET_RATE_PARENT,
 			RK3506_CLKSEL_CON(15), 8, 1, MFLAGS);
 
 static struct rockchip_clk_branch rk3506_clk_branches[] __initdata = {

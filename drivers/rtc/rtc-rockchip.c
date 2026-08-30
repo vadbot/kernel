@@ -668,15 +668,6 @@ static int rockchip_rtc_probe(struct platform_device *pdev)
 	struct device_node *np = dev->of_node;
 	struct rockchip_rtc *rtc;
 	int ret;
-	struct rtc_time tm_read, tm = {
-		.tm_wday = 0,
-		.tm_year = 121,
-		.tm_mon = 0,
-		.tm_mday = 1,
-		.tm_hour = 12,
-		.tm_min = 0,
-		.tm_sec = 0,
-	};
 
 	rtc = devm_kzalloc(&pdev->dev, sizeof(*rtc), GFP_KERNEL);
 	if (!rtc)
@@ -764,10 +755,6 @@ static int rockchip_rtc_probe(struct platform_device *pdev)
 				     "Failed to write RTC status0\n");
 
 	device_init_wakeup(&pdev->dev, 1);
-
-	rockchip_rtc_read_time(&pdev->dev, &tm_read);
-	if (rtc_valid_tm(&tm_read) != 0)
-		rockchip_rtc_set_time(&pdev->dev, &tm);
 
 	rtc->rtc = devm_rtc_allocate_device(&pdev->dev);
 	if (IS_ERR(rtc->rtc))

@@ -143,6 +143,7 @@ struct rockchip_usb2phy_port_cfg {
 	struct usb2phy_reg	bvalid_det_en;
 	struct usb2phy_reg	bvalid_det_st;
 	struct usb2phy_reg	bvalid_det_clr;
+	struct usb2phy_reg	bvalid_grf_sel;
 	struct usb2phy_reg      disfall_en;
 	struct usb2phy_reg      disfall_st;
 	struct usb2phy_reg      disfall_clr;
@@ -1324,6 +1325,22 @@ static int rockchip_usb2phy_otg_port_init(struct rockchip_usb2phy *rphy,
 		goto out;
 	}
 
+	/*
+	 * Select whether utmi bvalid comes from the usb phy or from the
+	 * grf. Most Rockchip SoCs have a VBUSDET pin for the usb phy to
+	 * detect USB VBUS and set the bvalid signal, so select bvalid
+	 * from the usb phy by default. SoCs without a VBUSDET pin (e.g.
+	 * RV1103) need bvalid selected from the grf, forced valid (high).
+	 */
+	if (rport->port_cfg->bvalid_grf_sel.enable != 0) {
+		if (of_machine_is_compatible("rockchip,rv1103"))
+			property_enable(rphy->grf,
+					&rport->port_cfg->bvalid_grf_sel, true);
+		else
+			property_enable(rphy->grf,
+					&rport->port_cfg->bvalid_grf_sel, false);
+	}
+
 	if (!IS_ERR(rphy->edev)) {
 		rport->event_nb.notifier_call = rockchip_otg_event;
 
@@ -1624,8 +1641,12 @@ static int rv1106_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 	/* Always enable pre-emphasis in SOF & EOP & chirp & non-chirp state */
 	ret = regmap_update_bits(rphy->phy_base, 0x30, GENMASK(2, 0), 0x07);
 
-	/* Set Tx HS pre_emphasize strength to 3'b001 */
-	ret |= regmap_update_bits(rphy->phy_base, 0x40, GENMASK(5, 3), 0x01 << 3);
+	/*
+	 * Set Tx HS pre_emphasize strength to 3'b011. The BSP driver uses
+	 * 3'b001 on newer silicon revisions (rockchip_get_cpu_version() != 0)
+	 * and 3'b011 on the original revision.
+	 */
+	ret |= regmap_update_bits(rphy->phy_base, 0x40, GENMASK(5, 3), 0x03 << 3);
 
 	/* Set RX Squelch trigger point configure to 4'b0000 (112.5 mV) */
 	ret |= regmap_update_bits(rphy->phy_base, 0x64, GENMASK(6, 3), 0x00 << 3);
@@ -2368,6 +2389,7 @@ static const struct rockchip_usb2phy_cfg rv1106_phy_cfgs[] = {
 				.bvalid_det_en	= { 0x0100, 2, 2, 0, 1 },
 				.bvalid_det_st	= { 0x0104, 2, 2, 0, 1 },
 				.bvalid_det_clr = { 0x0108, 2, 2, 0, 1 },
+				.bvalid_grf_sel	= { 0x0058, 15, 14, 0, 3 },
 				.idfall_det_en	= { 0x0100, 5, 5, 0, 1 },
 				.idfall_det_st	= { 0x0104, 5, 5, 0, 1 },
 				.idfall_det_clr = { 0x0108, 5, 5, 0, 1 },

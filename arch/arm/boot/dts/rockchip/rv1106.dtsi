@@ -92,7 +92,7 @@
 			clocks = <&cru PCLK_PMU_GPIO0>, <&cru DBCLK_PMU_GPIO0>;
 			gpio-controller;
 			#gpio-cells = <2>;
-			gpio-ranges = <&pinctrl 0 0 32>;
+			gpio-ranges = <&pinctrl 0 0 7>;
 			interrupt-controller;
 			#interrupt-cells = <2>;
 			rockchip,grf = <&gpio0_ioc>;
@@ -105,7 +105,10 @@
 			clocks = <&cru PCLK_GPIO1>, <&cru DBCLK_GPIO1>;
 			gpio-controller;
 			#gpio-cells = <2>;
-			gpio-ranges = <&pinctrl 0 32 32>;
+			gpio-ranges = <&pinctrl 0 32 5>,
+				      <&pinctrl 8 40 4>,
+				      <&pinctrl 16 48 8>,
+				      <&pinctrl 24 56 4>;
 			interrupt-controller;
 			#interrupt-cells = <2>;
 			rockchip,grf = <&gpio1_ioc>;
@@ -118,7 +121,7 @@
 			clocks = <&cru PCLK_GPIO2>, <&cru DBCLK_GPIO2>;
 			gpio-controller;
 			#gpio-cells = <2>;
-			gpio-ranges = <&pinctrl 0 64 32>;
+			gpio-ranges = <&pinctrl 0 64 10>;
 			interrupt-controller;
 			#interrupt-cells = <2>;
 			rockchip,grf = <&gpio2_ioc>;
@@ -131,7 +134,7 @@
 			clocks = <&cru PCLK_GPIO3>, <&cru DBCLK_GPIO3>;
 			gpio-controller;
 			#gpio-cells = <2>;
-			gpio-ranges = <&pinctrl 0 96 32>;
+			gpio-ranges = <&pinctrl 1 97 27>;
 			interrupt-controller;
 			#interrupt-cells = <2>;
 			rockchip,grf = <&gpio3_ioc>;
@@ -144,7 +147,8 @@
 			clocks = <&cru PCLK_GPIO4>, <&cru DBCLK_GPIO4>;
 			gpio-controller;
 			#gpio-cells = <2>;
-			gpio-ranges = <&pinctrl 0 128 32>;
+			gpio-ranges = <&pinctrl 1 129 9>,
+				      <&pinctrl 16 144 2>;
 			interrupt-controller;
 			#interrupt-cells = <2>;
 			rockchip,grf = <&gpio4_ioc>;

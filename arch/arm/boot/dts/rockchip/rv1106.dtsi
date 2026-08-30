@@ -330,11 +330,13 @@
 		};
 
 		saradc: adc@ff3c0000 {
-			compatible = "rockchip,rv1106-saradc", "rockchip,rk3588-saradc";
+			compatible = "rockchip,rv1106-saradc";
 			reg = <0xff3c0000 0x100>;
 			interrupts = <GIC_SPI 62 IRQ_TYPE_LEVEL_HIGH>;
 			clocks = <&cru CLK_SARADC>, <&cru PCLK_SARADC>;
 			clock-names = "saradc", "apb_pclk";
+			resets = <&cru SRST_P_SARADC>;
+			reset-names = "saradc-apb";
 			#io-channel-cells = <1>;
 			status = "disabled";
 		};

@@ -14,3 +14,9 @@
 };
 
 /delete-node/ &gpio2;
+
+/* RV1103 tops out at 1.104 GHz */
+&cpu0_opp_table {
+	/delete-node/ opp-1200000000;
+	/delete-node/ opp-1296000000;
+};

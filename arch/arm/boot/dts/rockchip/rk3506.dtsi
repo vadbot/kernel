@@ -839,6 +839,24 @@
 		status = "disabled";
 	};
 
+	pvtpll_core: clock-controller@ff840000 {
+		compatible = "rockchip,rk3506-core-pvtpll", "syscon";
+		reg = <0xff840000 0x100>;
+		#clock-cells = <0>;
+		clock-output-names = "clk_core_pvtpll";
+		/*
+		 * Park armclk on the PVTPLL at the top OPP's nominal rate, so
+		 * the CPU runs as fast as the silicon allows at the fixed
+		 * core voltage. Both assignments are applied when this node's
+		 * clock provider registers: the reparent first, at which
+		 * point the PVTPLL still reports its 1.2 GHz reset
+		 * configuration, then the rate.
+		 */
+		assigned-clocks = <&pvtpll_core>, <&cru ARMCLK>;
+		assigned-clock-rates = <1512000000>, <0>;
+		assigned-clock-parents = <0>, <&pvtpll_core>;
+	};
+
 	grf_pmu: syscon@ff910000 {
 		compatible = "rockchip,rk3506-grf-pmu", "syscon", "simple-mfd";
 		reg = <0xff910000 0x4000>;

@@ -15,6 +15,7 @@
 #include <linux/reset/sunxi.h>
 
 #include <asm/mach/arch.h>
+#include <asm/psci.h>
 #include <asm/secure_cntvoff.h>
 
 static const char * const sunxi_board_dt_compat[] = {
@@ -77,6 +78,14 @@ MACHINE_END
 static void __init sun8i_a83t_cntvoff_init(void)
 {
 #ifdef CONFIG_SMP
+	/*
+	 * With PSCI firmware the kernel runs non-secure and CNTVOFF is
+	 * the firmware's to set up; the secure-only accesses below would
+	 * be undefined instructions.
+	 */
+	if (psci_smp_available())
+		return;
+
 	secure_cntvoff_init();
 #endif
 }

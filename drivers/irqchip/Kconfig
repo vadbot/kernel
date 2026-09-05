@@ -16,6 +16,14 @@ config ARM_GIC_PM
 	depends on PM
 	select ARM_GIC
 
+config ARM_GIC_SUN8I_A83T_HWSPINLOCK
+	bool "Serialise GIC accesses with CPUCFG on Allwinner A83T"
+	depends on ARM_GIC && MACH_SUN8I
+	help
+	  On the A83T, GIC and CPUCFG accesses made at the same time can
+	  be lost. This serialises them with hardware spinlock 31, which
+	  the secure monitor also takes. If unsure, say N.
+
 config ARM_GIC_MAX_NR
 	int
 	depends on ARM_GIC

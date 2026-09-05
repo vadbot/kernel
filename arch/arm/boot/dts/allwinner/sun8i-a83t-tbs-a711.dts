@@ -612,6 +612,7 @@
 &reg_dcdc2 {
 	regulator-min-microvolt = <700000>;
 	regulator-max-microvolt = <1100000>;
+	regulator-ramp-delay = <2500>;
 	regulator-always-on;
 	regulator-name = "vdd-cpu-A";
 };
@@ -619,6 +620,7 @@
 &reg_dcdc3 {
 	regulator-min-microvolt = <700000>;
 	regulator-max-microvolt = <1100000>;
+	regulator-ramp-delay = <2500>;
 	regulator-always-on;
 	regulator-name = "vdd-cpu-B";
 };
@@ -626,12 +628,14 @@
 &reg_dcdc4 {
 	regulator-min-microvolt = <700000>;
 	regulator-max-microvolt = <1100000>;
+	regulator-ramp-delay = <2500>;
 	regulator-name = "vdd-gpu";
 };
 
 &reg_dcdc5 {
 	regulator-min-microvolt = <1200000>;
 	regulator-max-microvolt = <1500000>;
+	regulator-ramp-delay = <2500>;
 	regulator-always-on;
 	regulator-name = "vcc-dram";
 };

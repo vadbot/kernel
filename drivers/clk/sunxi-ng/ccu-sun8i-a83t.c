@@ -341,8 +341,18 @@ static SUNXI_CCU_GATE(bus_gpu_clk,	"bus-gpu",	"ahb1",
 		      0x064, BIT(20), 0);
 static SUNXI_CCU_GATE(bus_msgbox_clk,	"bus-msgbox",	"ahb1",
 		      0x064, BIT(21), 0);
+/*
+ * Nothing in the device tree claims the hardware spinlock, so this gate
+ * has no consumer and clk_disable_unused() switches it off during boot.
+ * The GIC quirk on this SoC takes lock 31 to keep its accesses from
+ * overlapping the secure monitor's CPUCFG accesses, and a gated block
+ * reads back zero -- which is what that protocol means by "the lock is
+ * now yours".  Gated, the lock grants itself to every caller at once and
+ * serialises nothing, silently.  Measured on a TBS A711: 0x064 bit 22
+ * clear once userspace is up, lock 31 reading 0 every time.
+ */
 static SUNXI_CCU_GATE(bus_spinlock_clk,	"bus-spinlock",	"ahb1",
-		      0x064, BIT(22), 0);
+		      0x064, BIT(22), CLK_IS_CRITICAL);
 
 static SUNXI_CCU_GATE(bus_spdif_clk,	"bus-spdif",	"apb1",
 		      0x068, BIT(1), 0);

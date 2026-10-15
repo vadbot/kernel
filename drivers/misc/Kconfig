@@ -575,6 +575,24 @@ config MODEM_POWER
 	  This driver provides support for powering up and handling
 	  wakeup signals for various modems.
 
+config PCIEOWN
+	tristate "Userspace access to FPGA PCIe endpoints"
+	depends on PCI && PCI_MSI && MMU
+	select DMA_SHARED_BUFFER
+	help
+	  A driver that knows nothing of the card behind it: it gives a
+	  program the card's BARs (uncached or write-combined), DMA memory
+	  with bus addresses and cache maintenance, and MSI vectors as
+	  eventfds, and stops the card's DMA when the program goes away.
+	  Made for the FPGA PCIe endpoints of softmcu (rtl/pcie), whose
+	  designs change from bitstream to bitstream.
+
+	  DMA without an IOMMU reaches all of memory, so whoever drives
+	  the card is effectively root.
+
+	  To compile this driver as a module, choose M here: the module
+	  will be called pcieown.
+
 source "drivers/misc/c2port/Kconfig"
 source "drivers/misc/eeprom/Kconfig"
 source "drivers/misc/cb710/Kconfig"

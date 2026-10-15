@@ -134,12 +134,23 @@ capability says No_Soft_Reset, so that is a secondary bus reset, which
 resets the design.  After either, the card's design state is new and bus
 mastering is off; the program sets the card up and calls ENABLE.
 
-Reloading the FPGA.  Unplanned, the paragraph above covers it (on 7.3), as
-long as the new bitstream has the same BARs.  Planned, which is the safe
-way and works on any kernel: unbind or remove the device (echo 1 >
+Reloading the FPGA.  Planned, which is the safe way and works on any
+kernel: unbind or remove the device (echo 1 >
 /sys/bus/pci/devices/<BDF>/remove), load the bitstream, then
 echo 1 > /sys/bus/pci/rescan.  A rescan enumerates the new design from
 scratch, so its BARs may differ.
+
+Unplanned, on 7.3, the link goes down and recovery runs, but the root
+port's reset is over in about a second and loading a bitstream over JTAG
+takes longer.  The PCI core then takes the absent card for a ready one
+(with RRS visibility on, its wait reads ~0 as "no RRS"), so slot_reset
+checks for itself: a card that isn't there, has another serial number
+(another design), or didn't take its config space back is lost, not
+recovered.  The recovery fails, the driver treats the card as removed
+(GONE, ENODEV, SIGBUS on the maps), and remove + rescan as above bring the
+new design in.  Seen on the Quartz64-A: the program on the BARs got
+SIGBUS, no SError.  Only a card back in time with the same design comes
+through as recovered (DOWN, UP).
 
 Remove.  The card is quiesced and disabled, the maps taken away, readers
 woken with a GONE event.  Open files keep working as far as freeing their

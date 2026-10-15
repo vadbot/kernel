@@ -1303,18 +1303,37 @@ static pci_ers_result_t po_error_detected(struct pci_dev *pdev, pci_channel_stat
 
 	mutex_lock(&po->lock);
 	po_quiesce_locked(po);
+	/* lost for good: as if removed, until a remove and a rescan */
+	if (state == pci_channel_io_perm_failure)
+		po->gone = true;
 	mutex_unlock(&po->lock);
 
-	if (state == pci_channel_io_perm_failure)
+	if (state == pci_channel_io_perm_failure) {
+		wake_up_interruptible_all(&po->wq);
 		return PCI_ERS_RESULT_DISCONNECT;
+	}
 
 	return PCI_ERS_RESULT_NEED_RESET;
 }
 
 static pci_ers_result_t po_slot_reset(struct pci_dev *pdev)
 {
+	struct po_dev *po = pci_get_drvdata(pdev);
+	u16 cmd;
+
+	/*
+	 * With RRS visibility on, the wait after the reset takes an absent
+	 * card (~0) for a ready one, and a reloaded FPGA may still be loading
+	 * or be another design: then the card is lost, not recovered.
+	 */
+	if (!pci_device_is_present(pdev) || pci_get_dsn(pdev) != po->dsn)
+		return PCI_ERS_RESULT_DISCONNECT;
+
 	pci_restore_state(pdev);
 	pci_clear_master(pdev);
+	pci_read_config_word(pdev, PCI_COMMAND, &cmd);
+	if (!(cmd & PCI_COMMAND_MEMORY))
+		return PCI_ERS_RESULT_DISCONNECT;
 	pci_save_state(pdev);
 
 	return PCI_ERS_RESULT_RECOVERED;

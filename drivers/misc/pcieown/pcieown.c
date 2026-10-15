@@ -573,7 +573,13 @@ static int po_irq_set(struct po_file *pf, void __user *arg)
 	}
 	mutex_unlock(&po->lock);
 
-	synchronize_rcu();
+	/* a handler may still hold an old trigger; a first one replaces none */
+	for (i = 0; i < req.count; i++) {
+		if (old[i]) {
+			synchronize_rcu();
+			break;
+		}
+	}
 out:
 	for (i = 0; i < PO_MAX_VEC; i++) {
 		if (ctx[i])

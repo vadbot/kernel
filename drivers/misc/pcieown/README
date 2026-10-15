@@ -1,0 +1,239 @@
+pcieown: userspace access to FPGA PCIe endpoints
+=================================================
+
+What it is for
+--------------
+
+An FPGA on a PCIe card changes what it is with every bitstream: a different
+register map, a different DMA engine, a different number of interrupt
+sources.  A kernel driver that knew any of that would have to change and be
+rebuilt with each design.  pcieown knows none of it.  It gives one program
+what a program can't get on its own:
+
+- the card's memory BARs, mapped into the program;
+- memory the card can DMA to and from, with its bus addresses, and the
+  cache maintenance that goes with it;
+- the card's MSI interrupts, as eventfds;
+- and the guarantees the kernel owes everybody else: the card stops writing
+  memory when the program goes away, and a card that drops off the link or is
+  reloaded can't take the machine down.
+
+Everything about the design itself (registers, descriptors, what an
+interrupt means) lives in the program, or a library under it.
+
+It was written for softmcu's own endpoint (rtl/pcie in the softmcu repo, a
+Kintex-7 card in a Quartz64-A), and binds to its ID, 10ee:7f01.  Any other
+card that keeps the rules below can be bound with driver_override or new_id
+in sysfs.
+
+
+The host it was written for
+---------------------------
+
+Three facts about the RK3566's PCIe (and about most small ARM SoCs) shape
+everything below.
+
+There is no IOMMU in front of the card.  The card sees physical memory, all
+of it.  Whatever program can tell the card where to DMA can overwrite any
+memory in the machine, so the device node is root's (0600), and creating
+DMA buffers needs CAP_SYS_RAWIO.
+
+The card's DMA is not cache coherent.  The card reads and writes DRAM; the
+CPU works out of its caches.  Data the CPU wrote must be cleaned from the
+caches to DRAM before the card reads it, and lines the CPU holds must be
+invalidated after the card wrote, or the CPU reads stale data.  Who does
+this, and when, is the main difference between the buffer kinds below.
+
+A CPU access to a BAR while the link is down can come back as a bus error,
+which on arm64 is an SError, and that is a panic.  An FPGA being reloaded
+drops the link.  So BAR mappings must be taken away from the program before
+the link goes, and not handed out again until it's back.
+
+
+The words
+---------
+
+BAR: a window of the card's address space that the host maps into its own.
+The CPU's loads and stores to it become PCIe requests to the card.  A store
+is posted (fire and forget, cheap); a load waits for the card's answer (a
+round trip, a microsecond or so).
+
+Prefetchable BAR: one whose reads have no side effects.  Only such a BAR may
+be mapped write-combined (WC): the CPU may then merge stores into bursts, and
+may read ahead speculatively, which a register that pops a FIFO on read
+could not survive.  A non-prefetchable BAR is mapped as device memory: every
+access goes out as it is, in order, and an unaligned access faults, so don't
+use memcpy() on such a map.
+
+Bus mastering (BME, a bit in the card's Command register): while it is off,
+a well-behaved card issues no DMA.  The kernel uses it to stop the card.
+
+MSI: an interrupt the card raises by writing a message.  It needs no
+acknowledgement on the card, unlike the old INTx wires, so the kernel can
+pass it on without knowing anything about the card.
+
+Generation: a counter that moves whenever the card loses its state (link
+down, reset).  A program that sees it move must set the card up again.
+
+
+The rules a card must keep
+--------------------------
+
+1. Interrupts are MSI or MSI-X, and need nothing from the kernel to be
+   raised again.  INTx is not used.
+2. When BME goes to 0 the card stops issuing requests within a few clocks
+   (softmcu's endpoint aborts its DMA engines with "no bus master").
+3. The card can address all of memory: 64-bit DMA addresses (the dma_bits
+   module parameter says otherwise if it can't).
+4. A prefetchable BAR has no read side effects.
+
+
+How it works
+------------
+
+Probe.  The card's memory regions are claimed, the DMA mask set, bus
+mastering switched off, and as many MSI-X or MSI vectors as the card offers
+(up to 32) allocated, each with a handler.  The card's config space is
+saved.  A device node appears as /dev/pcieown/<domain:bus:dev.fn> (the
+sysfs name is pcieownN, under the PCI device).
+
+Open.  Any number of files may be open on one card.  Each owns the buffers
+it created and the eventfds it attached.
+
+Bus mastering is switched on by the first buffer created (or by ENABLE),
+and off by a quiesce.
+
+Quiesce: BME off; a config read, whose completion can't overtake the card's
+posted writes, so whatever the card wrote before is in memory; a millisecond
+for anything still on its way; then the buffers waiting for this are freed.
+It happens when the last file closes, on QUIESCE, before a reset and on
+remove.
+
+Close.  A program that dies may have left the card writing into its buffers.
+They can't be freed until the card is stopped, so a closing file's buffers
+go to a "graveyard" that the next quiesce empties.  If it was the last
+file, that quiesce happens right away.
+
+Interrupts.  Each vector's handler counts, signals its eventfd if one is
+attached, and wakes readers of the device.  Nothing else: the meaning of an
+interrupt is the program's business.
+
+BAR maps.  They are filled on first touch (a fault handler), not at mmap
+time, so they can be taken away: when the link goes down, before a reset,
+and on remove, every BAR mapping of every file is unmapped.  A touch then
+gets SIGBUS while the card is away, and maps again once it's back.  Buffer
+maps are not affected: buffers are host memory and stay valid.
+
+Link down and reset.  With CONFIG_PCIEAER, a root port that loses the link
+(on the RK3566 since 7.3) runs error recovery: error_detected takes the BAR
+maps away and moves the generation, the root port is reset and the link
+trained again, slot_reset restores the saved config space with bus
+mastering off, and resume moves the generation again.  RESET does the same
+through pci_reset_function(): softmcu's endpoint has no FLR and its PM
+capability says No_Soft_Reset, so that is a secondary bus reset, which
+resets the design.  After either, the card's design state is new and bus
+mastering is off; the program sets the card up and calls ENABLE.
+
+Reloading the FPGA.  Unplanned, the paragraph above covers it (on 7.3), as
+long as the new bitstream has the same BARs.  Planned, which is the safe
+way and works on any kernel: unbind or remove the device (echo 1 >
+/sys/bus/pci/devices/<BDF>/remove), load the bitstream, then
+echo 1 > /sys/bus/pci/rescan.  A rescan enumerates the new design from
+scratch, so its BARs may differ.
+
+Remove.  The card is quiesced and disabled, the maps taken away, readers
+woken with a GONE event.  Open files keep working as far as freeing their
+buffers goes; everything else answers ENODEV.
+
+
+The interface (include/uapi/linux/pcieown.h)
+-------------------------------------------
+
+mmap offsets.  BAR n is at PCIEOWN_MMAP_BAR(n), plus PCIEOWN_MMAP_WC for a
+write-combined map (prefetchable BARs only, unless the allow_wc_any module
+parameter says otherwise).  A buffer is at the mmap_offset BUF_NEW returned.
+All maps must be MAP_SHARED.
+
+PCIEOWN_INFO: IDs, the Device Serial Number, link speed and width, the MPS
+and MRRS the host set, the vectors granted, the DMA address bits, the
+generation, whether bus mastering is on and whether the card is frozen, and
+for each BAR its size and flags.
+
+PCIEOWN_BUF_NEW: a buffer, one of four kinds.
+
+  COHERENT: memory the CPU and the card share without maintenance.  On a
+  non-coherent host it is mapped uncached in the CPU (write-combining
+  normal memory), so CPU reads of it are slow.  For descriptor rings,
+  status words and anything small both sides touch often.  BUF_SYNC does
+  nothing on it.
+
+  CACHED: ordinary cached memory, fast for the CPU, synced explicitly
+  around each transfer.  Made of chunks of 2 MiB, 64 KiB and single pages
+  as the allocator has them.  With PCIEOWN_BUF_CONTIG it is one physically
+  contiguous piece, from CMA when it is large (size the CMA area with cma=
+  on the kernel command line).
+
+  USER: memory the program already has (malloc, hugetlbfs, a memfd),
+  pinned so it can't move while the card uses it.  PCIEOWN_BUF_READONLY
+  pins it for the card to read only.  Not mappable through pcieown: the
+  program has it already.
+
+  DMABUF: a dma-buf from elsewhere (/dev/dma_heap/system or cma, a video
+  decoder, a display) mapped for the card.  Mapped and synced through its
+  own fd, or through BUF_SYNC, which syncs all of it.
+
+  The answer: a handle, the number of DMA segments (contiguous runs of bus
+  addresses, neighbours merged), the first one's address, the mmap offset.
+
+PCIEOWN_BUF_SEGS: the segments, as many as fit, starting at a given one.
+
+PCIEOWN_BUF_SYNC: TO_DEVICE before the card reads a range the CPU wrote
+(cleans it to memory); FROM_DEVICE after the card wrote a range, before the
+CPU reads it (invalidates it).  Do TO_DEVICE before the card writes a range
+the CPU has written to as well, or a dirty line may later be evicted over
+the card's data.  On arm64, a program can do the same itself with
+"dc civac" on the mapped range, which Linux allows at EL0; that saves a
+system call on small ranges.
+
+PCIEOWN_BUF_FREE: the handle goes; the memory goes when the last map of it
+does.  The program promises the card is done with it; with
+PCIEOWN_FREE_QUIESCE the card is stopped first (and bus mastering restored
+after).
+
+PCIEOWN_IRQ_SET: eventfds for a run of vectors; -1 detaches.  The eventfds
+of a file are detached when it closes.
+
+read(): struct pcieown_event records: IRQ (a vector that fired since the
+last read, with its total count), DOWN and UP (the generation moved; UP can
+come without the DOWN before it if both happened between reads), GONE.
+poll(): EPOLLIN for interrupts, EPOLLPRI for DOWN, UP and GONE, EPOLLHUP once
+the card is gone.  read() returns 0 after GONE.
+
+PCIEOWN_ENABLE, PCIEOWN_QUIESCE, PCIEOWN_RESET: as above.
+
+
+Using it fast
+-------------
+
+Reads from a BAR are round trips; keep them out of anything that repeats.
+Let the card write its status into a COHERENT buffer before it raises an
+MSI (posted writes stay in order, so the status is there first) and read
+it from there.  Write doorbells, never poll registers.
+
+Wait by spinning on a status word in COHERENT memory for short waits, and
+sleeping on the eventfd for long ones.
+
+Keep bulk data in CACHED or USER buffers and sync each transfer once.
+Keep the number of segments down (CONTIG, hugetlbfs), or give the card a
+scatter-gather engine that takes the segment list.
+
+
+What it doesn't do
+------------------
+
+No DMA submission: the kernel never touches the card's registers.  No INTx.
+No IOMMU support worth the name: with an IOMMU the segments would be IOVAs
+and the safety story would be VFIO's, which is the better tool there.  No
+rescan when the link comes up: after a reload, rescan by hand (or teach the
+root port driver to).  Pinned memory is not charged against RLIMIT_MEMLOCK;
+the users are root.

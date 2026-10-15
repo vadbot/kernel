@@ -72,3 +72,4 @@ obj-y				+= amd-sbi/
 obj-$(CONFIG_MISC_RP1)		+= rp1/
 obj-$(CONFIG_INTEL_SSEI)	+= issei/
 obj-$(CONFIG_MODEM_POWER)	+= modem-power.o
+obj-$(CONFIG_PCIEOWN)		+= pcieown/

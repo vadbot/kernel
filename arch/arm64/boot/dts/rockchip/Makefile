@@ -87,7 +87,6 @@ dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3399-rock-pi-4c.dtb
 dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3399-rock960.dtb
 dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3399-rockpro64-v2.dtb
 dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3399-rockpro64.dtb
-dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3399-rockpro64-imx214.dtbo
 dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3399-rockpro64-screen.dtbo
 dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3399-sapphire.dtb
 dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3399-sapphire-excavator.dtb
@@ -123,7 +122,6 @@ dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3566-powkiddy-x55.dtb
 dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3566-qnap-ts133.dtb
 dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3566-qnap-ts133-pcb-13.dtbo
 dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3566-quartz64-a.dtb
-dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3566-quartz64-a-imx214.dtbo
 dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3566-quartz64-b.dtb
 dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3566-radxa-cm3-io.dtb
 dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3566-radxa-zero-3e.dtb
@@ -280,14 +278,6 @@ dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3399-puma-haikou-haikou-video-demo.dtb
 rk3399-puma-haikou-haikou-video-demo-dtbs := rk3399-puma-haikou.dtb \
 	rk3399-puma-haikou-video-demo.dtbo
 
-dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3399-rockpro64-imx214.dtb
-rk3399-rockpro64-imx214-dtbs := rk3399-rockpro64.dtb \
-	rk3399-rockpro64-imx214.dtbo
-
-dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3399-rockpro64-v2-imx214.dtb
-rk3399-rockpro64-v2-imx214-dtbs := rk3399-rockpro64-v2.dtb \
-	rk3399-rockpro64-imx214.dtbo
-
 dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3399-rockpro64-screen.dtb
 rk3399-rockpro64-screen-dtbs := rk3399-rockpro64.dtb \
 	rk3399-rockpro64-screen.dtbo
@@ -299,10 +289,6 @@ rk3399-rockpro64-v2-screen-dtbs := rk3399-rockpro64-v2.dtb \
 dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3566-qnap-ts133-pcb-13.dtb
 rk3566-qnap-ts133-pcb-13-dtbs := rk3566-qnap-ts133.dtb \
 	rk3566-qnap-ts133-pcb-13.dtbo
-
-dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3566-quartz64-a-imx214.dtb
-rk3566-quartz64-a-imx214-dtbs := rk3566-quartz64-a.dtb \
-	rk3566-quartz64-a-imx214.dtbo
 
 dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3568-qnap-ts233-pcb-12-11.dtb
 rk3568-qnap-ts233-pcb-12-11-dtbs := rk3568-qnap-ts233.dtb \

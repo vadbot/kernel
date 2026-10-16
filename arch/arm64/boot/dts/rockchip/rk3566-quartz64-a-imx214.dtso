@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Device tree overlay for the Pine64 ROCKPro64 13 MP camera module
+ * (Sony IMX214) attached to the MIPI CSI connector (J17) of the Quartz64
+ * Model A.
+ *
+ * J17 has the ROCKPro64's pinout, with two differences: pin 5 (5 V) is not
+ * connected, and pin 4 carries 1.8 V where the ROCKPro64 v2.1 has 2.8 V.
+ * MCLK goes through a 470R/560R divider, so the module sees about 1 V of
+ * the 1.8 V CAM_CLKOUT0 swing.
+ */
+
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/clock/rk3568-cru.h>
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/media/video-interfaces.h>
+#include <dt-bindings/pinctrl/rockchip.h>
+
+&{/} {
+	vdd1v2_dvp: regulator-vdd1v2-dvp {
+		compatible = "regulator-fixed";
+		enable-active-high;
+		gpio = <&gpio0 RK_PC5 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&dvp_pwr_h>;
+		regulator-name = "vdd1v2_dvp";
+		regulator-min-microvolt = <1200000>;
+		regulator-max-microvolt = <1200000>;
+		vin-supply = <&vcc_3v3>;
+	};
+};
+
+&i2c4 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	pinctrl-0 = <&i2c4m1_xfer>;
+	status = "okay";
+
+	imx214: camera-sensor@10 {
+		compatible = "sony,imx214";
+		reg = <0x10>;
+		assigned-clocks = <&cru CLK_CAM0_OUT>;
+		assigned-clock-rates = <24000000>;
+		clocks = <&cru CLK_CAM0_OUT>;
+		enable-gpios = <&gpio2 RK_PC6 GPIO_ACTIVE_HIGH>;
+		orientation = <2>; /* External */
+		pinctrl-names = "default";
+		pinctrl-0 = <&cam_clkout0 &camera_pdn>;
+		vdda-supply = <&vcc2v8_dvp>;
+		vddd-supply = <&vdd1v2_dvp>;
+		vdddo-supply = <&vcc1v8_dvp>;
+
+		port {
+			imx214_output: endpoint {
+				data-lanes = <1 2 3 4>;
+				link-frequencies = /bits/ 64 <600000000>;
+				remote-endpoint = <&csi2_input>;
+			};
+		};
+	};
+};
+
+&pinctrl {
+	camera {
+		dvp_pwr_h: dvp-pwr-h {
+			rockchip,pins = <0 RK_PC5 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+
+		camera_pdn: camera-pdn {
+			rockchip,pins = <2 RK_PC6 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+};
+
+&csi_dphy {
+	status = "okay";
+};
+
+&csi2 {
+	status = "okay";
+};
+
+&csi2_in {
+	csi2_input: endpoint {
+		bus-type = <MEDIA_BUS_TYPE_CSI2_DPHY>;
+		data-lanes = <1 2 3 4>;
+		link-frequencies = /bits/ 64 <600000000>;
+		remote-endpoint = <&imx214_output>;
+	};
+};
+
+&vicap {
+	status = "okay";
+};
+
+&vicap_mmu {
+	status = "okay";
+};

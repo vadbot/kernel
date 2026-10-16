@@ -192,6 +192,10 @@ static int rockchip_pcie_init_irq_domain(struct rockchip_pcie *rockchip)
 	struct device *dev = rockchip->pci.dev;
 	struct device_node *intc;
 
+	/* host_init runs again on a Root Port reset: keep the first domain */
+	if (rockchip->irq_domain)
+		return 0;
+
 	intc = of_get_child_by_name(dev->of_node, "legacy-interrupt-controller");
 	if (!intc) {
 		dev_err(dev, "missing child interrupt-controller node\n");

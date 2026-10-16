@@ -116,6 +116,7 @@ struct rockchip_pcie {
 	const struct rockchip_pcie_of_data *data;
 	bool supports_clkreq;
 	struct delayed_work trace_work;
+	struct delayed_work rescan_work;
 };
 
 struct rockchip_pcie_of_data {
@@ -631,6 +632,57 @@ static const struct dw_pcie_ops dw_pcie_ops = {
 	.get_ltssm = rockchip_pcie_get_ltssm,
 };
 
+/*
+ * The Root Port isn't hotplug capable, but a device may come up after the
+ * first scan (an FPGA loaded later), or come back as a new one after the
+ * link went down (an FPGA reloaded): on link up, devices that lost their
+ * config space while Linux had them enabled are removed, and the bus is
+ * scanned again.  Like a scan from sysfs, a switch found this way can't get
+ * bus numbers.
+ */
+static void rockchip_pcie_rescan_work(struct work_struct *work)
+{
+	struct rockchip_pcie *rockchip = container_of(work, struct rockchip_pcie,
+						      rescan_work.work);
+	struct pci_bus *bus = rockchip->pci.pp.bridge->bus;
+	struct pci_dev *port, *dev, *tmp;
+	bool stale;
+	u16 cmd;
+
+	if (!rockchip_pcie_link_up(&rockchip->pci))
+		return;
+
+	pci_lock_rescan_remove();
+	for_each_pci_bridge(port, bus) {
+		if (pci_pcie_type(port) != PCI_EXP_TYPE_ROOT_PORT || !port->subordinate)
+			continue;
+
+		list_for_each_entry_safe(dev, tmp, &port->subordinate->devices, bus_list) {
+			/* error recovery restores config space under the device lock */
+			device_lock(&dev->dev);
+			pci_read_config_word(dev, PCI_COMMAND, &cmd);
+			stale = dev->error_state == pci_channel_io_normal && pci_is_enabled(dev) &&
+				!PCI_POSSIBLE_ERROR(cmd) &&
+				!(cmd & (PCI_COMMAND_MEMORY | PCI_COMMAND_IO));
+			device_unlock(&dev->dev);
+
+			if (stale) {
+				pci_info(dev, "lost its config space, removing\n");
+				pci_stop_and_remove_bus_device(dev);
+			}
+		}
+	}
+	pci_rescan_bus(bus);
+	pci_unlock_rescan_remove();
+}
+
+static void rockchip_pcie_cancel_rescan(void *data)
+{
+	struct rockchip_pcie *rockchip = data;
+
+	cancel_delayed_work_sync(&rockchip->rescan_work);
+}
+
 static irqreturn_t rockchip_pcie_rc_sys_irq_thread(int irq, void *arg)
 {
 	struct rockchip_pcie *rockchip = arg;
@@ -652,6 +704,12 @@ static irqreturn_t rockchip_pcie_rc_sys_irq_thread(int irq, void *arg)
 			if (pci_pcie_type(port) == PCI_EXP_TYPE_ROOT_PORT)
 				pci_host_handle_link_down(port);
 		}
+	}
+
+	if ((reg & PCIE_RDLH_LINK_UP_CHGED) && rockchip_pcie_link_up(pci)) {
+		dev_dbg(dev, "link up\n");
+		mod_delayed_work(system_dfl_wq, &rockchip->rescan_work,
+				 msecs_to_jiffies(PCIE_RESET_CONFIG_WAIT_MS));
 	}
 
 	return IRQ_HANDLED;
@@ -704,6 +762,11 @@ static int rockchip_pcie_configure_rc(struct platform_device *pdev,
 	if (irq < 0)
 		return irq;
 
+	INIT_DELAYED_WORK(&rockchip->rescan_work, rockchip_pcie_rescan_work);
+	ret = devm_add_action_or_reset(dev, rockchip_pcie_cancel_rescan, rockchip);
+	if (ret)
+		return ret;
+
 	ret = devm_request_threaded_irq(dev, irq, NULL,
 					rockchip_pcie_rc_sys_irq_thread,
 					IRQF_ONESHOT, "pcie-sys-rc", rockchip);
@@ -742,8 +805,9 @@ static int rockchip_pcie_configure_rc(struct platform_device *pdev,
 		return ret;
 	}
 
-	/* unmask hot reset/link-down reset */
-	val = FIELD_PREP_WM16(PCIE_LINK_REQ_RST_NOT_INT, 0);
+	/* unmask hot reset/link-down reset and link up */
+	val = FIELD_PREP_WM16(PCIE_LINK_REQ_RST_NOT_INT, 0) |
+	      FIELD_PREP_WM16(PCIE_RDLH_LINK_UP_CHGED, 0);
 	rockchip_pcie_writel_apb(rockchip, val, PCIE_CLIENT_INTR_MASK_MISC);
 
 	return ret;
@@ -941,8 +1005,9 @@ static int rockchip_pcie_rc_reset_root_port(struct pci_host_bridge *bridge,
 		goto deinit_clk;
 	}
 
-	/* unmask hot reset/link-down reset */
-	val = FIELD_PREP_WM16(PCIE_LINK_REQ_RST_NOT_INT, 0);
+	/* unmask hot reset/link-down reset and link up */
+	val = FIELD_PREP_WM16(PCIE_LINK_REQ_RST_NOT_INT, 0) |
+	      FIELD_PREP_WM16(PCIE_RDLH_LINK_UP_CHGED, 0);
 	rockchip_pcie_writel_apb(rockchip, val, PCIE_CLIENT_INTR_MASK_MISC);
 
 	ret = dw_pcie_start_link(pci);

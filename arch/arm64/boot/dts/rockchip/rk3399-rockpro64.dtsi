@@ -108,6 +108,45 @@
 		};
 	};
 
+	/*
+	 * DVP_PWR enables all the camera rails at once: 2.8 V analog, 2.8 V
+	 * for the focus motor, 1.2 V and the I/O rail named VCC18_MIPI, which
+	 * v2.1 boards make 2.8 V (the module regulates its own 1.8 V).
+	 */
+	dvp_pwr: regulator-dvp-pwr {
+		compatible = "regulator-fixed";
+		enable-active-high;
+		gpio = <&gpio1 RK_PC7 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&dvp_pwr_h>;
+		regulator-name = "dvp_pwr";
+		vin-supply = <&vcc5v0_sys>;
+	};
+
+	vcc28_mipi: regulator-vcc28-mipi {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc28_mipi";
+		regulator-min-microvolt = <2800000>;
+		regulator-max-microvolt = <2800000>;
+		vin-supply = <&dvp_pwr>;
+	};
+
+	vcc18_mipi: regulator-vcc18-mipi {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc18_mipi";
+		regulator-min-microvolt = <2800000>;
+		regulator-max-microvolt = <2800000>;
+		vin-supply = <&dvp_pwr>;
+	};
+
+	dvdd_1v2: regulator-dvdd-1v2 {
+		compatible = "regulator-fixed";
+		regulator-name = "dvdd_1v2";
+		regulator-min-microvolt = <1200000>;
+		regulator-max-microvolt = <1200000>;
+		vin-supply = <&dvp_pwr>;
+	};
+
 	vcc12v_dcin: regulator-vcc12v-dcin {
 		compatible = "regulator-fixed";
 		regulator-name = "vcc12v_dcin";
@@ -588,6 +627,30 @@
 	i2c-scl-rising-time-ns = <300>;
 	i2c-scl-falling-time-ns = <15>;
 	status = "okay";
+
+	/* the ROCKPro64 13 MP camera module (Sony IMX214) on J17 */
+	imx214: camera-sensor@10 {
+		compatible = "sony,imx214";
+		reg = <0x10>;
+		assigned-clocks = <&cru SCLK_CIF_OUT>;
+		assigned-clock-rates = <24000000>;
+		clocks = <&cru SCLK_CIF_OUT>;
+		enable-gpios = <&gpio2 RK_PB4 GPIO_ACTIVE_HIGH>;
+		orientation = <2>; /* External */
+		pinctrl-names = "default";
+		pinctrl-0 = <&cif_clkouta &dvp_pdn0_h>;
+		vdda-supply = <&vcc28_mipi>;
+		vddd-supply = <&dvdd_1v2>;
+		vdddo-supply = <&vcc18_mipi>;
+
+		port {
+			imx214_output: endpoint {
+				data-lanes = <1 2 3 4>;
+				link-frequencies = /bits/ 64 <600000000>;
+				remote-endpoint = <&mipi_in_imx214>;
+			};
+		};
+	};
 };
 
 &i2c3 {
@@ -689,6 +752,28 @@
 	audio-supply = <&vcc_3v0>;
 	sdmmc-supply = <&vcc_sdio>;
 	gpio1830-supply = <&vcc_3v0>;
+};
+
+&isp0 {
+	status = "okay";
+
+	ports {
+		port@0 {
+			mipi_in_imx214: endpoint@0 {
+				reg = <0>;
+				data-lanes = <1 2 3 4>;
+				remote-endpoint = <&imx214_output>;
+			};
+		};
+	};
+};
+
+&isp0_mmu {
+	status = "okay";
+};
+
+&mipi_dphy_rx0 {
+	status = "okay";
 };
 
 &pcie0 {

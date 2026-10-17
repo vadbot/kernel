@@ -253,6 +253,8 @@ struct imx214 {
 	struct ccs_pll pll;
 
 	struct v4l2_fwnode_endpoint bus_cfg;
+	/* the first of bus_cfg's link frequencies the PLL can make */
+	unsigned int link_freq_index;
 
 	struct v4l2_subdev sd;
 	struct media_pad pad;
@@ -1090,7 +1092,8 @@ static int imx214_ctrls_init(struct imx214 *imx214)
 	imx214->link_freq = v4l2_ctrl_new_int_menu(ctrl_hdlr, NULL,
 						   V4L2_CID_LINK_FREQ,
 						   imx214->bus_cfg.nr_of_link_frequencies - 1,
-						   0, imx214->bus_cfg.link_frequencies);
+						   imx214->link_freq_index,
+						   imx214->bus_cfg.link_frequencies);
 
 	/*
 	 * WARNING!
@@ -1448,11 +1451,15 @@ static int imx214_parse_fwnode(struct imx214 *imx214)
 			break;
 	}
 
-	if (i == bus_cfg->nr_of_link_frequencies)
+	if (i == bus_cfg->nr_of_link_frequencies) {
 		ret = dev_err_probe(dev, -EINVAL,
 				    "link-frequencies %lld not supported, please review your DT\n",
 				    bus_cfg->nr_of_link_frequencies ?
 				    bus_cfg->link_frequencies[0] : 0);
+		goto error;
+	}
+
+	imx214->link_freq_index = i;
 
 	return 0;
 

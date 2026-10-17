@@ -131,6 +131,14 @@
 		vin-supply = <&dvp_pwr>;
 	};
 
+	vcc28_af: regulator-vcc28-af {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc28_af";
+		regulator-min-microvolt = <2800000>;
+		regulator-max-microvolt = <2800000>;
+		vin-supply = <&dvp_pwr>;
+	};
+
 	vcc18_mipi: regulator-vcc18-mipi {
 		compatible = "regulator-fixed";
 		regulator-name = "vcc18_mipi";
@@ -628,6 +636,13 @@
 	i2c-scl-falling-time-ns = <15>;
 	status = "okay";
 
+	/* the camera module's lens driver, powered by AF_28 (J17 pin 2) */
+	vcm: camera-lens@c {
+		compatible = "dongwoon,dw9714";
+		reg = <0x0c>;
+		vcc-supply = <&vcc28_af>;
+	};
+
 	/* the ROCKPro64 13 MP camera module (Sony IMX214) on J17 */
 	imx214: camera-sensor@10 {
 		compatible = "sony,imx214";
@@ -636,6 +651,7 @@
 		assigned-clock-rates = <24000000>;
 		clocks = <&cru SCLK_CIF_OUT>;
 		enable-gpios = <&gpio2 RK_PB4 GPIO_ACTIVE_HIGH>;
+		lens-focus = <&vcm>;
 		orientation = <2>; /* External */
 		pinctrl-names = "default";
 		pinctrl-0 = <&cif_clkouta &dvp_pdn0_h>;

@@ -42,4 +42,10 @@
  */
 #define V4L2_CID_IMX214_LONG_EXPOSURE_SHIFT		(V4L2_CID_USER_IMX214_BASE + 0x09)
 
+/*
+ * How the binned modes combine the pixels: averaged (0), summed for low
+ * light (1), or with Bayer weighting (2).
+ */
+#define V4L2_CID_IMX214_BINNING_WEIGHTING		(V4L2_CID_USER_IMX214_BASE + 0x0a)
+
 #endif /* __UAPI_IMX214_H_ */

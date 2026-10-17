@@ -87,8 +87,11 @@ void rkcif_stream_pingpong(struct rkcif_stream *stream)
 	if (!buffer)
 		return;
 
+	/* a frame into the dummy buffer is dropped, but counted: a gap in the sequence tells */
 	if (!buffer->is_dummy)
 		rkcif_stream_complete_buffer(stream, buffer);
+	else
+		stream->frame_idx++;
 
 	buffer = rkcif_stream_pop_buffer(stream);
 	if (buffer) {

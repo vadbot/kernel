@@ -765,6 +765,12 @@ static int imx214_set_format(struct v4l2_subdev *sd,
 		__v4l2_ctrl_modify_range(imx214->vblank, mode->vblank_min,
 					 IMX214_VTS_MAX - mode->height, 2,
 					 mode->vts_def - mode->height);
+		/*
+		 * Back to the mode's default vblank, which the exposure limit
+		 * below assumes: a vblank kept from before would not match it,
+		 * and setting that same vblank again changes nothing.
+		 */
+		__v4l2_ctrl_s_ctrl(imx214->vblank, mode->vts_def - mode->height);
 
 		/* Update max exposure while meeting expected vblanking */
 		exposure_max = mode->vts_def - IMX214_EXPOSURE_OFFSET;

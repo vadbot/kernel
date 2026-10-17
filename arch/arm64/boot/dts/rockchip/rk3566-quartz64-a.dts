@@ -593,12 +593,15 @@
 		compatible = "sony,imx214";
 		reg = <0x10>;
 		assigned-clocks = <&cru CLK_CAM0_OUT>;
+		assigned-clock-parents = <&xin24m>;
 		assigned-clock-rates = <24000000>;
 		clocks = <&cru CLK_CAM0_OUT>;
 		enable-gpios = <&gpio2 RK_PC6 GPIO_ACTIVE_HIGH>;
 		orientation = <2>; /* External */
 		pinctrl-names = "default";
 		pinctrl-0 = <&cam_clkout0 &camera_pdn>;
+		/* CLK_CAM0_OUT is made in the VI power domain */
+		power-domains = <&power RK3568_PD_VI>;
 		vdda-supply = <&vcc2v8_dvp>;
 		vddd-supply = <&vdd1v2_dvp>;
 		vdddo-supply = <&vcc1v8_dvp>;

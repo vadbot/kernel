@@ -604,7 +604,13 @@ static int __maybe_unused imx214_power_on(struct device *dev)
 		return ret;
 	}
 
-	usleep_range(2000, 3000);
+	/*
+	 * Generous for now: the supplies' ramps, and a reset RC on the
+	 * module's connector (Quartz64 Model A) that may hold XCLR low for
+	 * a while after them. The sensor itself needs 1 ms from XCLR rising
+	 * to the first register access.
+	 */
+	msleep(20);
 
 	ret = clk_prepare_enable(imx214->xclk);
 	if (ret < 0) {
@@ -614,7 +620,7 @@ static int __maybe_unused imx214_power_on(struct device *dev)
 	}
 
 	gpiod_set_value_cansleep(imx214->enable_gpio, 1);
-	usleep_range(12000, 15000);
+	msleep(100);
 
 	return 0;
 }

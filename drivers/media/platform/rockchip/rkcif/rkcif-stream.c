@@ -82,6 +82,10 @@ void rkcif_stream_pingpong(struct rkcif_stream *stream)
 	struct rkcif_buffer *buffer;
 
 	buffer = stream->buffers[stream->frame_phase];
+	/* a frame end that came after the stream stopped */
+	if (!buffer)
+		return;
+
 	if (!buffer->is_dummy)
 		rkcif_stream_complete_buffer(stream, buffer);
 
@@ -150,14 +154,12 @@ static void rkcif_stream_return_all_buffers(struct rkcif_stream *stream,
 {
 	struct rkcif_buffer *buffer;
 
-	if (stream->buffers[0] && !stream->buffers[0]->is_dummy) {
-		rkcif_stream_return_buffer(stream->buffers[0], state);
-		stream->buffers[0] = NULL;
-	}
+	for (unsigned int i = 0; i < ARRAY_SIZE(stream->buffers); i++) {
+		if (stream->buffers[i] && !stream->buffers[i]->is_dummy)
+			rkcif_stream_return_buffer(stream->buffers[i], state);
 
-	if (stream->buffers[1] && !stream->buffers[1]->is_dummy) {
-		rkcif_stream_return_buffer(stream->buffers[1], state);
-		stream->buffers[1] = NULL;
+		/* the dummy buffer too: it is freed below */
+		stream->buffers[i] = NULL;
 	}
 
 	while ((buffer = rkcif_stream_pop_buffer(stream)))

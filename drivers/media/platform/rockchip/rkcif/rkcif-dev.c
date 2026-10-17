@@ -150,13 +150,24 @@ static const struct v4l2_async_notifier_operations rkcif_notifier_ops = {
 
 static irqreturn_t rkcif_isr(int irq, void *ctx)
 {
+	struct device *dev = ctx;
 	irqreturn_t ret = IRQ_NONE;
+
+	/*
+	 * The line is shared with the IOMMU, and with the clocks off or the
+	 * power domain down a register read never completes: touch the
+	 * registers only while the device is active.
+	 */
+	if (pm_runtime_get_if_active(dev) <= 0)
+		return IRQ_NONE;
 
 	if (rkcif_dvp_isr(irq, ctx) == IRQ_HANDLED)
 		ret = IRQ_HANDLED;
 
 	if (rkcif_mipi_isr(irq, ctx) == IRQ_HANDLED)
 		ret = IRQ_HANDLED;
+
+	pm_runtime_put(dev);
 
 	return ret;
 }
@@ -185,6 +196,7 @@ static int rkcif_probe(struct platform_device *pdev)
 	irq = platform_get_irq(pdev, 0);
 	if (irq < 0)
 		return irq;
+	rkcif->irq = irq;
 
 	ret = devm_request_irq(dev, irq, rkcif_isr, IRQF_SHARED,
 			       dev_driver_string(dev), dev);
@@ -274,6 +286,13 @@ static int rkcif_runtime_suspend(struct device *dev)
 	struct rkcif_device *rkcif = dev_get_drvdata(dev);
 
 	/*
+	 * Keep the handler off the line while the block is in reset and
+	 * its clocks go off: a handler already running finishes first, and
+	 * one that comes later sees the device suspended.
+	 */
+	disable_irq(rkcif->irq);
+
+	/*
 	 * Reset CIF (CRU, DMA, FIFOs) to allow a clean resume.
 	 * Since this resets the IOMMU too, we cannot issue this reset when
 	 * resuming.
@@ -283,6 +302,8 @@ static int rkcif_runtime_suspend(struct device *dev)
 	reset_control_deassert(rkcif->reset);
 
 	clk_bulk_disable_unprepare(rkcif->clks_num, rkcif->clks);
+
+	enable_irq(rkcif->irq);
 
 	return 0;
 }

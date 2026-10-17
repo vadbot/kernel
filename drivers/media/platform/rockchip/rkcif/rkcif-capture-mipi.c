@@ -727,6 +727,24 @@ static void rkcif_mipi_queue_buffer(struct rkcif_stream *stream,
 				buffer->buff_addr[RKCIF_PLANE_UV]);
 }
 
+/*
+ * Clear status bits by writing them. The TRM marks them write 1 to clear,
+ * which is to be confirmed on the hardware: log what the write does.
+ */
+static void rkcif_mipi_clear_intstat(struct rkcif_interface *interface,
+				     u32 bits, const char *what)
+{
+	u32 before, after;
+
+	before = rkcif_mipi_read(interface, RKCIF_MIPI_INTSTAT);
+	rkcif_mipi_write(interface, RKCIF_MIPI_INTSTAT, bits);
+	after = rkcif_mipi_read(interface, RKCIF_MIPI_INTSTAT);
+
+	dev_info(interface->rkcif->dev,
+		 "%s: intstat %#x, wrote %#x, now %#x%s\n", what, before, bits,
+		 after, after & bits ? " (written bits still set)" : "");
+}
+
 static int rkcif_mipi_start_streaming(struct rkcif_stream *stream)
 {
 	struct rkcif_interface *interface = stream->interface;
@@ -760,7 +778,7 @@ static int rkcif_mipi_start_streaming(struct rkcif_stream *stream)
 	interface->errors = 0;
 
 	/* the status bits are write 1 to clear: drop stale ones, then enable */
-	rkcif_mipi_write(interface, RKCIF_MIPI_INTSTAT, int_mask);
+	rkcif_mipi_clear_intstat(interface, int_mask, "start");
 
 	int_temp = rkcif_mipi_read(interface, RKCIF_MIPI_INTEN);
 	int_temp |= int_mask;
@@ -810,7 +828,7 @@ static void rkcif_mipi_stop_streaming(struct rkcif_stream *stream)
 	rkcif_mipi_write(interface, RKCIF_MIPI_INTEN, int_temp);
 
 	/* write 1 to clear: only this stream's bits */
-	rkcif_mipi_write(interface, RKCIF_MIPI_INTSTAT, int_mask);
+	rkcif_mipi_clear_intstat(interface, int_mask, "stop");
 
 	stream->stopping = false;
 }
@@ -840,6 +858,21 @@ irqreturn_t rkcif_mipi_isr(int irq, void *ctx)
 
 		intstat = rkcif_mipi_read(interface, RKCIF_MIPI_INTSTAT);
 		rkcif_mipi_write(interface, RKCIF_MIPI_INTSTAT, intstat);
+
+		/* debug: does writing the status back clear it? */
+		if (intstat) {
+			u32 after = rkcif_mipi_read(interface,
+						    RKCIF_MIPI_INTSTAT);
+
+			if (after & intstat)
+				dev_warn_ratelimited(rkcif->dev,
+						     "mipi%u: intstat %#x, after writing it back %#x\n",
+						     i, intstat, after);
+			else
+				dev_info_once(rkcif->dev,
+					      "mipi%u: intstat %#x, after writing it back %#x\n",
+					      i, intstat, after);
+		}
 
 		if (intstat & rkcif->match_data->mipi->int_err_mask) {
 			u32 err_mask = rkcif->match_data->mipi->int_err_mask;

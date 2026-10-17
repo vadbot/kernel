@@ -762,6 +762,10 @@ irqreturn_t rkcif_dvp_isr(int irq, void *ctx)
 	if (!rkcif->match_data->dvp)
 		return ret;
 
+	/* without an endpoint the DVP interface has no stream set up */
+	if (!rkcif->interfaces[RKCIF_DVP].streams_num)
+		return ret;
+
 	intstat = rkcif_dvp_read(rkcif, RKCIF_DVP_INTSTAT);
 	cif_frmst = rkcif_dvp_read(rkcif, RKCIF_DVP_FRAME_STATUS);
 	lastline = RKCIF_FETCH_Y(rkcif_dvp_read(rkcif, RKCIF_DVP_LAST_LINE));

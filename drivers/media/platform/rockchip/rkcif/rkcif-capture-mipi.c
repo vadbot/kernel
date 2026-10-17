@@ -818,6 +818,10 @@ irqreturn_t rkcif_mipi_isr(int irq, void *ctx)
 		enum rkcif_interface_index index = RKCIF_MIPI_BASE + i;
 		struct rkcif_interface *interface = &rkcif->interfaces[index];
 
+		/* an interface without an endpoint has no streams */
+		if (!interface->streams_num)
+			continue;
+
 		intstat = rkcif_mipi_read(interface, RKCIF_MIPI_INTSTAT);
 		rkcif_mipi_write(interface, RKCIF_MIPI_INTSTAT, intstat);
 

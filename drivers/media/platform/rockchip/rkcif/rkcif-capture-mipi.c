@@ -746,13 +746,12 @@ static int rkcif_mipi_start_streaming(struct rkcif_stream *stream)
 	int_mask |= RKCIF_MIPI_INT_FRAME0_END(stream->id);
 	int_mask |= RKCIF_MIPI_INT_FRAME1_END(stream->id);
 
+	/* the status bits are write 1 to clear: drop stale ones, then enable */
+	rkcif_mipi_write(interface, RKCIF_MIPI_INTSTAT, int_mask);
+
 	int_temp = rkcif_mipi_read(interface, RKCIF_MIPI_INTEN);
 	int_temp |= int_mask;
 	rkcif_mipi_write(interface, RKCIF_MIPI_INTEN, int_temp);
-
-	int_temp = rkcif_mipi_read(interface, RKCIF_MIPI_INTSTAT);
-	int_temp &= ~int_mask;
-	rkcif_mipi_write(interface, RKCIF_MIPI_INTSTAT, int_temp);
 
 	rkcif_mipi_stream_write(stream, RKCIF_MIPI_FRAME0_VLW_Y, vlw);
 	rkcif_mipi_stream_write(stream, RKCIF_MIPI_FRAME1_VLW_Y, vlw);
@@ -794,9 +793,8 @@ static void rkcif_mipi_stop_streaming(struct rkcif_stream *stream)
 	int_temp &= ~int_mask;
 	rkcif_mipi_write(interface, RKCIF_MIPI_INTEN, int_temp);
 
-	int_temp = rkcif_mipi_read(interface, RKCIF_MIPI_INTSTAT);
-	int_temp &= ~int_mask;
-	rkcif_mipi_write(interface, RKCIF_MIPI_INTSTAT, int_temp);
+	/* write 1 to clear: only this stream's bits */
+	rkcif_mipi_write(interface, RKCIF_MIPI_INTSTAT, int_mask);
 
 	stream->stopping = false;
 }

@@ -589,6 +589,13 @@
 	pinctrl-0 = <&i2c4m1_xfer>;
 	status = "okay";
 
+	/* the module's lens driver, powered by VCC2V8_AF (J17 pin 2) */
+	vcm: camera-lens@c {
+		compatible = "dongwoon,dw9714";
+		reg = <0x0c>;
+		vcc-supply = <&vcc2v8_dvp>;
+	};
+
 	imx214: camera-sensor@10 {
 		compatible = "sony,imx214";
 		reg = <0x10>;
@@ -597,6 +604,7 @@
 		assigned-clock-rates = <24000000>;
 		clocks = <&cru CLK_CAM0_OUT>;
 		enable-gpios = <&gpio2 RK_PC6 GPIO_ACTIVE_HIGH>;
+		lens-focus = <&vcm>;
 		orientation = <2>; /* External */
 		pinctrl-names = "default";
 		pinctrl-0 = <&cam_clkout0 &camera_pdn>;

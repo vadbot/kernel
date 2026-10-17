@@ -44,6 +44,16 @@
 
 #define RKCIF_MIPI_INT_FRAME0_END(id) BIT(8 + (id) * 2 + 0)
 #define RKCIF_MIPI_INT_FRAME1_END(id) BIT(8 + (id) * 2 + 1)
+#define RKCIF_MIPI_INT_FRAME_END_ALL  GENMASK(15, 8)
+
+/*
+ * DMA Y and UV FIFO overflow, config FIFO overflow, bandwidth lack and
+ * CSI-2 receiver FIFO overflow
+ */
+#define RK3568_MIPI_INT_ERRORS	      GENMASK(20, 16)
+
+/* error interrupts after which they are masked until the next start */
+#define RKCIF_MIPI_ERRORS_MAX	      100
 
 static const struct rkcif_output_fmt mipi_out_fmts[] = {
 	/* YUV formats */
@@ -419,6 +429,7 @@ rkcif_rk3568_mipi_ctrl0(struct rkcif_stream *stream,
 
 const struct rkcif_mipi_match_data rkcif_rk3568_vicap_mipi_match_data = {
 	.mipi_num = 1,
+	.int_err_mask = RK3568_MIPI_INT_ERRORS,
 	.mipi_ctrl0 = rkcif_rk3568_mipi_ctrl0,
 	.regs = {
 		[RKCIF_MIPI_CTRL] = 0x20,
@@ -745,6 +756,8 @@ static int rkcif_mipi_start_streaming(struct rkcif_stream *stream)
 
 	int_mask |= RKCIF_MIPI_INT_FRAME0_END(stream->id);
 	int_mask |= RKCIF_MIPI_INT_FRAME1_END(stream->id);
+	int_mask |= match_data->int_err_mask;
+	interface->errors = 0;
 
 	/* the status bits are write 1 to clear: drop stale ones, then enable */
 	rkcif_mipi_write(interface, RKCIF_MIPI_INTSTAT, int_mask);
@@ -791,6 +804,9 @@ static void rkcif_mipi_stop_streaming(struct rkcif_stream *stream)
 
 	int_temp = rkcif_mipi_read(interface, RKCIF_MIPI_INTEN);
 	int_temp &= ~int_mask;
+	/* the error interrupts stay on while another stream runs */
+	if (!(int_temp & RKCIF_MIPI_INT_FRAME_END_ALL))
+		int_temp &= ~stream->rkcif->match_data->mipi->int_err_mask;
 	rkcif_mipi_write(interface, RKCIF_MIPI_INTEN, int_temp);
 
 	/* write 1 to clear: only this stream's bits */
@@ -824,6 +840,25 @@ irqreturn_t rkcif_mipi_isr(int irq, void *ctx)
 
 		intstat = rkcif_mipi_read(interface, RKCIF_MIPI_INTSTAT);
 		rkcif_mipi_write(interface, RKCIF_MIPI_INTSTAT, intstat);
+
+		if (intstat & rkcif->match_data->mipi->int_err_mask) {
+			u32 err_mask = rkcif->match_data->mipi->int_err_mask;
+
+			ret = IRQ_HANDLED;
+			dev_err_ratelimited(rkcif->dev,
+					    "mipi%u: error interrupt, status %#x\n",
+					    i, intstat & err_mask);
+
+			if (++interface->errors == RKCIF_MIPI_ERRORS_MAX) {
+				dev_err(rkcif->dev,
+					"mipi%u: too many errors, masking them\n",
+					i);
+				rkcif_mipi_write(interface, RKCIF_MIPI_INTEN,
+						 rkcif_mipi_read(interface,
+								 RKCIF_MIPI_INTEN) &
+						 ~err_mask);
+			}
+		}
 
 		for (unsigned int j = 0; j < interface->streams_num; j++) {
 			struct rkcif_stream *stream = &interface->streams[j];

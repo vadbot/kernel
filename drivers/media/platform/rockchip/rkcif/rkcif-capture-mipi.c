@@ -776,13 +776,14 @@ out:
 	return ret;
 }
 
+/*
+ * Called from the interrupt handler at the frame end after a stop request,
+ * so it takes no locks: it touches only the stream's registers.
+ */
 static void rkcif_mipi_stop_streaming(struct rkcif_stream *stream)
 {
 	struct rkcif_interface *interface = stream->interface;
-	struct v4l2_subdev_state *state;
 	u32 int_temp = 0, int_mask = 0;
-
-	state = v4l2_subdev_lock_and_get_active_state(&interface->sd);
 
 	rkcif_mipi_stream_write(stream, RKCIF_MIPI_CTRL0, 0);
 
@@ -798,8 +799,6 @@ static void rkcif_mipi_stop_streaming(struct rkcif_stream *stream)
 	rkcif_mipi_write(interface, RKCIF_MIPI_INTSTAT, int_temp);
 
 	stream->stopping = false;
-
-	v4l2_subdev_unlock_state(state);
 }
 
 static void rkcif_mipi_set_crop(struct rkcif_stream *stream, u16 left, u16 top)

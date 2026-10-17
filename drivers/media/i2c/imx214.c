@@ -555,6 +555,9 @@ static const struct imx214_mode {
 	u32 width;
 	u32 height;
 
+	/* the analog crop: the pixel array area read out, before binning */
+	struct v4l2_rect crop;
+
 	/* V-timing */
 	unsigned int vts_def;
 	unsigned int vblank_min;
@@ -565,6 +568,7 @@ static const struct imx214_mode {
 	{
 		.width = 4208,
 		.height = 3120,
+		.crop = { 8, 8, 4208, 3120 },
 		.vts_def = 3194,
 		.vblank_min = 3194 - 3120,
 		.num_of_regs = ARRAY_SIZE(mode_4208x3120),
@@ -573,6 +577,7 @@ static const struct imx214_mode {
 	{
 		.width = 4096,
 		.height = 2304,
+		.crop = { 8 + 56, 8 + 408, 4096, 2304 },
 		.vts_def = 3194,
 		.vblank_min = IMX214_VBLANK_MIN,
 		.num_of_regs = ARRAY_SIZE(mode_4096x2304),
@@ -581,6 +586,7 @@ static const struct imx214_mode {
 	{
 		.width = 1920,
 		.height = 1080,
+		.crop = { 8 + 1144, 8 + 1020, 1920, 1080 },
 		.vts_def = 3194,
 		.vblank_min = IMX214_VBLANK_MIN,
 		.num_of_regs = ARRAY_SIZE(mode_1920x1080),
@@ -755,8 +761,7 @@ static int imx214_set_format(struct v4l2_subdev *sd,
 	*__format = format->format;
 
 	__crop = v4l2_subdev_state_get_crop(sd_state, 0);
-	__crop->width = mode->width;
-	__crop->height = mode->height;
+	*__crop = mode->crop;
 
 	if (format->which == V4L2_SUBDEV_FORMAT_ACTIVE) {
 		int exposure_max;

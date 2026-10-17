@@ -46,7 +46,11 @@
 #define IMX214_REG_FRM_LENGTH_LINES	CCI_REG16(0x0340)
 #define IMX214_VTS_MAX			0xffff
 
-#define IMX214_VBLANK_MIN		890
+/*
+ * Room for the frame start, the embedded data and statistics lines and the
+ * frame end, and more: the full resolution mode runs so at 30 fps
+ */
+#define IMX214_VBLANK_MIN		74
 
 /* HBLANK control - read only */
 #define IMX214_PPL_DEFAULT		5008
@@ -585,7 +589,7 @@ static const struct imx214_mode {
 		.height = 3120,
 		.crop = { 8, 8, 4208, 3120 },
 		.vts_def = 3194,
-		.vblank_min = 3194 - 3120,
+		.vblank_min = IMX214_VBLANK_MIN,
 		.num_of_regs = ARRAY_SIZE(mode_4208x3120),
 		.reg_table = mode_4208x3120,
 	},

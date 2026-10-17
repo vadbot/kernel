@@ -10,6 +10,7 @@
 #include <linux/delay.h>
 #include <linux/gpio/consumer.h>
 #include <linux/i2c.h>
+#include <linux/imx214.h>
 #include <linux/module.h>
 #include <linux/pm_runtime.h>
 #include <linux/regmap.h>
@@ -25,6 +26,8 @@
 /* Chip ID */
 #define IMX214_REG_CHIP_ID		CCI_REG16(0x0016)
 #define IMX214_CHIP_ID			0x0214
+
+#define IMX214_REG_FRM_CNT		CCI_REG8(0x0005)
 
 #define IMX214_REG_MODE_SELECT		CCI_REG8(0x0100)
 #define IMX214_MODE_STANDBY		0x00
@@ -94,6 +97,10 @@
 #define IMX214_EXCK_FREQ(n)		((n) * 256)	/* n expressed in MHz */
 
 #define IMX214_REG_TEMP_SENSOR_CONTROL	CCI_REG8(0x0138)
+#define IMX214_REG_TEMP_SENSOR_OUTPUT	CCI_REG8(0x013a)
+/* 0x81 to 0xec: -20 C, ... 0x00: 0 C, ... 0x50 to 0x7f: 80 C */
+#define IMX214_TEMP_MIN			-20
+#define IMX214_TEMP_MAX			80
 
 #define IMX214_REG_HDR_MODE		CCI_REG8(0x0220)
 #define IMX214_HDR_MODE_OFF		0
@@ -115,6 +122,7 @@
 #define IMX214_PLL_DUAL			1
 
 #define IMX214_REG_LINE_LENGTH_PCK	CCI_REG16(0x0342)
+#define IMX214_REG_FRM_LENGTH_CTL	CCI_REG8(0x0350)
 #define IMX214_REG_X_ADD_STA		CCI_REG16(0x0344)
 #define IMX214_REG_Y_ADD_STA		CCI_REG16(0x0346)
 #define IMX214_REG_X_ADD_END		CCI_REG16(0x0348)
@@ -150,6 +158,8 @@
 #define IMX214_BINNING_SUMMED		0x01
 #define IMX214_BINNING_BAYER		0x02
 
+#define IMX214_REG_BLK_LEV_CORR_EN	CCI_REG8(0x0b04)
+#define IMX214_REG_MAP_COUP_CORR_EN	CCI_REG8(0x0b05)
 #define IMX214_REG_SING_DEF_CORR_EN	CCI_REG8(0x0b06)
 #define IMX214_SING_DEF_CORR_OFF	0
 #define IMX214_SING_DEF_CORR_ON		1
@@ -162,6 +172,8 @@
 
 #define IMX214_REG_RMSC_NR_MODE		CCI_REG8(0x3001)
 #define IMX214_REG_STATS_OUT_EN		CCI_REG8(0x3013)
+#define IMX214_REG_CIT_LSHIFT		CCI_REG8(0x3028)
+#define IMX214_CIT_LSHIFT_MAX		7
 #define IMX214_STATS_OUT_OFF		0
 #define IMX214_STATS_OUT_ON		1
 
@@ -266,6 +278,9 @@ struct imx214 {
 	struct v4l2_ctrl *hblank;
 	struct v4l2_ctrl *exposure;
 	struct v4l2_ctrl *unit_size;
+	/* these change the frame's lines: fixed while streaming */
+	struct v4l2_ctrl *ebd;
+	struct v4l2_ctrl *stats_out;
 	struct {
 		struct v4l2_ctrl *hflip;
 		struct v4l2_ctrl *vflip;
@@ -310,7 +325,6 @@ static const struct cci_reg_sequence mode_4208x3120[] = {
 	{ CCI_REG8(0x3A04), 0x50 },
 	{ CCI_REG8(0x3A05), 0x01 },
 
-	{ IMX214_REG_SING_DEF_CORR_EN, IMX214_SING_DEF_CORR_ON },
 	{ IMX214_REG_NML_NR_EN, IMX214_NML_NR_OFF },
 
 	{ CCI_REG8(0x30B4), 0x00 },
@@ -318,7 +332,6 @@ static const struct cci_reg_sequence mode_4208x3120[] = {
 	{ CCI_REG8(0x3A02), 0xFF },
 
 	{ CCI_REG8(0x3011), 0x00 },
-	{ IMX214_REG_STATS_OUT_EN, IMX214_STATS_OUT_ON },
 
 	{ IMX214_REG_SHORT_EXPOSURE, 500 },
 
@@ -364,7 +377,6 @@ static const struct cci_reg_sequence mode_4096x2304[] = {
 	{ CCI_REG8(0x3A04), 0x50 },
 	{ CCI_REG8(0x3A05), 0x01 },
 
-	{ IMX214_REG_SING_DEF_CORR_EN, IMX214_SING_DEF_CORR_ON },
 	{ IMX214_REG_NML_NR_EN, IMX214_NML_NR_OFF },
 
 	{ CCI_REG8(0x30B4), 0x00 },
@@ -372,7 +384,6 @@ static const struct cci_reg_sequence mode_4096x2304[] = {
 	{ CCI_REG8(0x3A02), 0xFF },
 
 	{ CCI_REG8(0x3011), 0x00 },
-	{ IMX214_REG_STATS_OUT_EN, IMX214_STATS_OUT_ON },
 
 	{ IMX214_REG_SHORT_EXPOSURE, 500 },
 
@@ -417,7 +428,6 @@ static const struct cci_reg_sequence mode_1920x1080[] = {
 	{ CCI_REG8(0x3A04), 0xF8 },
 	{ CCI_REG8(0x3A05), 0x02 },
 
-	{ IMX214_REG_SING_DEF_CORR_EN, IMX214_SING_DEF_CORR_ON },
 	{ IMX214_REG_NML_NR_EN, IMX214_NML_NR_OFF },
 
 	{ CCI_REG8(0x30B4), 0x00 },
@@ -425,7 +435,6 @@ static const struct cci_reg_sequence mode_1920x1080[] = {
 	{ CCI_REG8(0x3A02), 0xFF },
 
 	{ CCI_REG8(0x3011), 0x00 },
-	{ IMX214_REG_STATS_OUT_EN, IMX214_STATS_OUT_ON },
 
 	{ IMX214_REG_SHORT_EXPOSURE, 500 },
 
@@ -495,7 +504,6 @@ static const struct cci_reg_sequence mode_table_common[] = {
 	{ CCI_REG8(0x4A87), 0xFF },
 
 	/* embedded data */
-	{ IMX214_REG_EBD_SIZE_V, IMX214_EBD_4_LINE },
 	{ CCI_REG8(0x583C), 0x04 },
 	{ CCI_REG8(0x620E), 0x04 },
 	{ CCI_REG8(0x6EB2), 0x01 },
@@ -952,6 +960,67 @@ static int imx214_set_ctrl(struct v4l2_ctrl *ctrl)
 		cci_write(imx214->regmap, IMX214_REG_TESTP_GREENB,
 			  ctrl->val, &ret);
 		break;
+	case V4L2_CID_IMX214_SINGLE_DEFECT_CORRECTION:
+		cci_write(imx214->regmap, IMX214_REG_SING_DEF_CORR_EN,
+			  ctrl->val, &ret);
+		break;
+	case V4L2_CID_IMX214_COUPLET_CORRECTION:
+		cci_write(imx214->regmap, IMX214_REG_MAP_COUP_CORR_EN,
+			  ctrl->val, &ret);
+		break;
+	case V4L2_CID_IMX214_BLACK_LEVEL_CORRECTION:
+		cci_write(imx214->regmap, IMX214_REG_BLK_LEV_CORR_EN,
+			  ctrl->val, &ret);
+		break;
+	case V4L2_CID_IMX214_AUTO_FRAME_LENGTH:
+		cci_write(imx214->regmap, IMX214_REG_FRM_LENGTH_CTL,
+			  ctrl->val, &ret);
+		break;
+	case V4L2_CID_IMX214_EMBEDDED_DATA:
+		cci_write(imx214->regmap, IMX214_REG_EBD_SIZE_V,
+			  ctrl->val ? IMX214_EBD_4_LINE : IMX214_EBD_NO, &ret);
+		break;
+	case V4L2_CID_IMX214_STATS_OUTPUT:
+		cci_write(imx214->regmap, IMX214_REG_STATS_OUT_EN,
+			  ctrl->val, &ret);
+		break;
+	case V4L2_CID_IMX214_LONG_EXPOSURE_SHIFT:
+		cci_write(imx214->regmap, IMX214_REG_CIT_LSHIFT,
+			  ctrl->val, &ret);
+		break;
+	default:
+		ret = -EINVAL;
+	}
+
+	pm_runtime_put(imx214->dev);
+
+	return ret;
+}
+
+static int imx214_g_volatile_ctrl(struct v4l2_ctrl *ctrl)
+{
+	struct imx214 *imx214 = container_of(ctrl->handler,
+					     struct imx214, ctrls);
+	u64 val;
+	int ret;
+
+	/* the sensor answers only while it is powered for streaming */
+	if (pm_runtime_get_if_in_use(imx214->dev) <= 0)
+		return -ENODATA;
+
+	switch (ctrl->id) {
+	case V4L2_CID_IMX214_TEMPERATURE:
+		ret = cci_read(imx214->regmap, IMX214_REG_TEMP_SENSOR_OUTPUT,
+			       &val, NULL);
+		if (!ret)
+			ctrl->val = clamp_t(int, (s8)val, IMX214_TEMP_MIN,
+					    IMX214_TEMP_MAX);
+		break;
+	case V4L2_CID_IMX214_FRAME_COUNT:
+		ret = cci_read(imx214->regmap, IMX214_REG_FRM_CNT, &val, NULL);
+		if (!ret)
+			ctrl->val = val;
+		break;
 	default:
 		ret = -EINVAL;
 	}
@@ -963,6 +1032,97 @@ static int imx214_set_ctrl(struct v4l2_ctrl *ctrl)
 
 static const struct v4l2_ctrl_ops imx214_ctrl_ops = {
 	.s_ctrl = imx214_set_ctrl,
+	.g_volatile_ctrl = imx214_g_volatile_ctrl,
+};
+
+static const struct v4l2_ctrl_config imx214_ctrl_single_defect = {
+	.ops = &imx214_ctrl_ops,
+	.id = V4L2_CID_IMX214_SINGLE_DEFECT_CORRECTION,
+	.name = "Single Defect Correction",
+	.type = V4L2_CTRL_TYPE_BOOLEAN,
+	.max = 1,
+	.step = 1,
+	.def = 1,
+};
+
+static const struct v4l2_ctrl_config imx214_ctrl_couplet = {
+	.ops = &imx214_ctrl_ops,
+	.id = V4L2_CID_IMX214_COUPLET_CORRECTION,
+	.name = "Couplet Correction",
+	.type = V4L2_CTRL_TYPE_BOOLEAN,
+	.max = 1,
+	.step = 1,
+	.def = 1,
+};
+
+static const struct v4l2_ctrl_config imx214_ctrl_black_level = {
+	.ops = &imx214_ctrl_ops,
+	.id = V4L2_CID_IMX214_BLACK_LEVEL_CORRECTION,
+	.name = "Black Level Correction",
+	.type = V4L2_CTRL_TYPE_BOOLEAN,
+	.max = 1,
+	.step = 1,
+	.def = 1,
+};
+
+static const struct v4l2_ctrl_config imx214_ctrl_auto_frame_length = {
+	.ops = &imx214_ctrl_ops,
+	.id = V4L2_CID_IMX214_AUTO_FRAME_LENGTH,
+	.name = "Auto Frame Length",
+	.type = V4L2_CTRL_TYPE_BOOLEAN,
+	.max = 1,
+	.step = 1,
+	.def = 0,
+};
+
+static const struct v4l2_ctrl_config imx214_ctrl_temperature = {
+	.ops = &imx214_ctrl_ops,
+	.id = V4L2_CID_IMX214_TEMPERATURE,
+	.name = "Temperature",
+	.type = V4L2_CTRL_TYPE_INTEGER,
+	.flags = V4L2_CTRL_FLAG_READ_ONLY | V4L2_CTRL_FLAG_VOLATILE,
+	.min = IMX214_TEMP_MIN,
+	.max = IMX214_TEMP_MAX,
+	.step = 1,
+};
+
+static const struct v4l2_ctrl_config imx214_ctrl_frame_count = {
+	.ops = &imx214_ctrl_ops,
+	.id = V4L2_CID_IMX214_FRAME_COUNT,
+	.name = "Frame Count",
+	.type = V4L2_CTRL_TYPE_INTEGER,
+	.flags = V4L2_CTRL_FLAG_READ_ONLY | V4L2_CTRL_FLAG_VOLATILE,
+	.max = 255,
+	.step = 1,
+};
+
+static const struct v4l2_ctrl_config imx214_ctrl_ebd = {
+	.ops = &imx214_ctrl_ops,
+	.id = V4L2_CID_IMX214_EMBEDDED_DATA,
+	.name = "Embedded Data",
+	.type = V4L2_CTRL_TYPE_BOOLEAN,
+	.max = 1,
+	.step = 1,
+	.def = 1,
+};
+
+static const struct v4l2_ctrl_config imx214_ctrl_stats_out = {
+	.ops = &imx214_ctrl_ops,
+	.id = V4L2_CID_IMX214_STATS_OUTPUT,
+	.name = "Statistics Output",
+	.type = V4L2_CTRL_TYPE_BOOLEAN,
+	.max = 1,
+	.step = 1,
+	.def = 1,
+};
+
+static const struct v4l2_ctrl_config imx214_ctrl_long_exposure = {
+	.ops = &imx214_ctrl_ops,
+	.id = V4L2_CID_IMX214_LONG_EXPOSURE_SHIFT,
+	.name = "Long Exposure Shift",
+	.type = V4L2_CTRL_TYPE_INTEGER,
+	.max = IMX214_CIT_LSHIFT_MAX,
+	.step = 1,
 };
 
 static int imx214_pll_calculate(struct imx214 *imx214, struct ccs_pll *pll,
@@ -1086,7 +1246,7 @@ static int imx214_ctrls_init(struct imx214 *imx214)
 		return ret;
 
 	ctrl_hdlr = &imx214->ctrls;
-	ret = v4l2_ctrl_handler_init(&imx214->ctrls, 13);
+	ret = v4l2_ctrl_handler_init(&imx214->ctrls, 22);
 	if (ret)
 		return ret;
 
@@ -1172,6 +1332,17 @@ static int imx214_ctrls_init(struct imx214 *imx214)
 				v4l2_ctrl_ptr_create((void *)&unit_size),
 				v4l2_ctrl_ptr_create(NULL),
 				v4l2_ctrl_ptr_create(NULL));
+
+	v4l2_ctrl_new_custom(ctrl_hdlr, &imx214_ctrl_single_defect, NULL);
+	v4l2_ctrl_new_custom(ctrl_hdlr, &imx214_ctrl_couplet, NULL);
+	v4l2_ctrl_new_custom(ctrl_hdlr, &imx214_ctrl_black_level, NULL);
+	v4l2_ctrl_new_custom(ctrl_hdlr, &imx214_ctrl_auto_frame_length, NULL);
+	v4l2_ctrl_new_custom(ctrl_hdlr, &imx214_ctrl_temperature, NULL);
+	v4l2_ctrl_new_custom(ctrl_hdlr, &imx214_ctrl_frame_count, NULL);
+	imx214->ebd = v4l2_ctrl_new_custom(ctrl_hdlr, &imx214_ctrl_ebd, NULL);
+	imx214->stats_out = v4l2_ctrl_new_custom(ctrl_hdlr,
+						 &imx214_ctrl_stats_out, NULL);
+	v4l2_ctrl_new_custom(ctrl_hdlr, &imx214_ctrl_long_exposure, NULL);
 
 	v4l2_ctrl_new_fwnode_properties(ctrl_hdlr, &imx214_ctrl_ops, &props);
 
@@ -1259,10 +1430,15 @@ static int imx214_start_streaming(struct imx214 *imx214)
 	}
 	ret = cci_write(imx214->regmap, IMX214_REG_MODE_SELECT,
 			IMX214_MODE_STREAMING, NULL);
-	if (ret < 0)
+	if (ret < 0) {
 		dev_err(imx214->dev, "could not sent start table %d\n", ret);
+		return ret;
+	}
 
-	return ret;
+	__v4l2_ctrl_grab(imx214->ebd, true);
+	__v4l2_ctrl_grab(imx214->stats_out, true);
+
+	return 0;
 }
 
 static int imx214_stop_streaming(struct imx214 *imx214)
@@ -1273,6 +1449,9 @@ static int imx214_stop_streaming(struct imx214 *imx214)
 			IMX214_MODE_STANDBY, NULL);
 	if (ret < 0)
 		dev_err(imx214->dev, "could not sent stop table %d\n",	ret);
+
+	v4l2_ctrl_grab(imx214->ebd, false);
+	v4l2_ctrl_grab(imx214->stats_out, false);
 
 	return ret;
 }

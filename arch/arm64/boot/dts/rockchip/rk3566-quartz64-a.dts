@@ -582,8 +582,8 @@
  * The ROCKPro64 13 MP camera module (Sony IMX214) on the MIPI CSI
  * connector J17, which has the ROCKPro64's pinout with two differences:
  * pin 5 (5 V) is not connected, and pin 4 carries 1.8 V where the
- * ROCKPro64 v2.1 has 2.8 V. MCLK goes through a 470R/560R divider, so the
- * module sees about 1 V of the 1.8 V CAM_CLKOUT0 swing.
+ * ROCKPro64 v2.1 has 2.8 V. CAM_CLKOUT0 is in VCCIO6 (3.3 V), and a
+ * 470R/560R divider brings MCLK down to 1.8 V for the module.
  */
 &i2c4 {
 	pinctrl-0 = <&i2c4m1_xfer>;

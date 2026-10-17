@@ -239,6 +239,7 @@ struct rkcif_device {
 	struct regmap *grf;
 	struct reset_control *reset;
 	void __iomem *base_addr;
+	int irq;
 
 	struct rkcif_interface interfaces[RKCIF_IF_MAX];
 

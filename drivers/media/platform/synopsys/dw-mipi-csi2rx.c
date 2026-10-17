@@ -10,6 +10,7 @@
 #include <linux/bitfield.h>
 #include <linux/clk.h>
 #include <linux/delay.h>
+#include <linux/interrupt.h>
 #include <linux/io.h>
 #include <linux/iopoll.h>
 #include <linux/module.h>
@@ -120,8 +121,15 @@ struct dw_mipi_csi2rx_device {
 	u32 lanes_num;
 	u64 enabled_streams;
 
+	/* the error interrupts are wired up; errors since the last start */
+	bool err_irqs;
+	unsigned int errors;
+
 	const struct dw_mipi_csi2rx_drvdata *drvdata;
 };
+
+/* error interrupts after which they are masked until the next start */
+#define DW_MIPI_CSI2RX_ERRORS_MAX	100
 
 static const u32 rk3568_regs[DW_MIPI_CSI2RX_MAX] = {
 	[DW_MIPI_CSI2RX_N_LANES] = DW_REG(0x4),
@@ -429,6 +437,74 @@ static int dw_mipi_csi2rx_start(struct dw_mipi_csi2rx_device *csi2)
 
 	if (csi2->drvdata->ipi_enable)
 		csi2->drvdata->ipi_enable(csi2);
+
+	if (csi2->err_irqs) {
+		csi2->errors = 0;
+		/* reading clears them */
+		dw_mipi_csi2rx_read(csi2, DW_MIPI_CSI2RX_ERR1);
+		dw_mipi_csi2rx_read(csi2, DW_MIPI_CSI2RX_ERR2);
+		dw_mipi_csi2rx_write(csi2, DW_MIPI_CSI2RX_MSK1, 0);
+		dw_mipi_csi2rx_write(csi2, DW_MIPI_CSI2RX_MSK2, 0);
+	}
+
+	return 0;
+}
+
+static irqreturn_t dw_mipi_csi2rx_err_irq(int irq, void *ctx)
+{
+	struct dw_mipi_csi2rx_device *csi2 = ctx;
+	u32 err1, err2;
+
+	/* the registers do not answer with the clocks off */
+	if (pm_runtime_get_if_active(csi2->dev) <= 0)
+		return IRQ_NONE;
+
+	/* reading clears them */
+	err1 = dw_mipi_csi2rx_read(csi2, DW_MIPI_CSI2RX_ERR1);
+	err2 = dw_mipi_csi2rx_read(csi2, DW_MIPI_CSI2RX_ERR2);
+
+	if (err1 || err2) {
+		dev_err_ratelimited(csi2->dev, "errors: err1 %#x err2 %#x\n",
+				    err1, err2);
+
+		if (++csi2->errors == DW_MIPI_CSI2RX_ERRORS_MAX) {
+			dev_err(csi2->dev, "too many errors, masking them\n");
+			dw_mipi_csi2rx_write(csi2, DW_MIPI_CSI2RX_MSK1, ~0);
+			dw_mipi_csi2rx_write(csi2, DW_MIPI_CSI2RX_MSK2, ~0);
+		}
+	}
+
+	pm_runtime_put(csi2->dev);
+
+	return err1 || err2 ? IRQ_HANDLED : IRQ_NONE;
+}
+
+static int dw_mipi_csi2rx_request_err_irqs(struct platform_device *pdev,
+					   struct dw_mipi_csi2rx_device *csi2)
+{
+	static const char *const names[] = { "err1", "err2" };
+	int irq, ret;
+
+	if (!dw_mipi_csi2rx_has_reg(csi2, DW_MIPI_CSI2RX_ERR1) ||
+	    !dw_mipi_csi2rx_has_reg(csi2, DW_MIPI_CSI2RX_MSK1))
+		return 0;
+
+	for (unsigned int i = 0; i < ARRAY_SIZE(names); i++) {
+		irq = platform_get_irq_byname_optional(pdev, names[i]);
+		if (irq == -ENXIO)
+			return 0;
+		if (irq < 0)
+			return irq;
+
+		ret = devm_request_irq(csi2->dev, irq, dw_mipi_csi2rx_err_irq,
+				       0, dev_name(csi2->dev), csi2);
+		if (ret)
+			return dev_err_probe(csi2->dev, ret,
+					     "failed to request irq %s\n",
+					     names[i]);
+	}
+
+	csi2->err_irqs = true;
 
 	return 0;
 }
@@ -991,6 +1067,10 @@ static int dw_mipi_csi2rx_probe(struct platform_device *pdev)
 	ret = devm_pm_runtime_enable(dev);
 	if (ret)
 		return dev_err_probe(dev, ret, "failed to enable pm runtime\n");
+
+	ret = dw_mipi_csi2rx_request_err_irqs(pdev, csi2);
+	if (ret)
+		return ret;
 
 	ret = phy_init(csi2->phy);
 	if (ret)

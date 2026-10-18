@@ -201,6 +201,9 @@ struct rkcif_interface {
 	/* error interrupts since the last stream start */
 	unsigned int errors;
 
+	/* MIPI: the path control register's value, as debugfs sets it */
+	u32 mipi_ctrl;
+
 	void (*set_crop)(struct rkcif_stream *stream, u16 left, u16 top);
 };
 
@@ -212,6 +215,8 @@ struct rkcif_mipi_match_data {
 	u32 int_err_mask;
 	/* the path control register's value while streaming */
 	u32 mipi_ctrl;
+	/* its bits that debugfs may change */
+	u32 mipi_ctrl_tunable;
 	u32 (*mipi_ctrl0)(struct rkcif_stream *stream,
 			  const struct rkcif_output_fmt *active_out_fmt);
 	struct {

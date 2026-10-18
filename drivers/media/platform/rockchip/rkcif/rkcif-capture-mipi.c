@@ -39,6 +39,13 @@
 #define RK3588_MIPI_CTRL0_CROP_EN     BIT(4)
 #define RK3588_MIPI_CTRL0_PARSE(type) ((type) << 1)
 
+#define RK3568_MIPI_CTRL_PRESS(v)     (((v) & 0x3) << 13)
+#define RK3568_MIPI_CTRL_PRESS_EN     BIT(12)
+#define RK3568_MIPI_CTRL_HURRY(v)     (((v) & 0x3) << 5)
+#define RK3568_MIPI_CTRL_HURRY_EN     BIT(4)
+#define RK3568_MIPI_CTRL_WATER_LINE_25 (0x2 << 1)
+#define RK3568_MIPI_CTRL_WATER_LINE_EN BIT(0)
+
 #define RK3588_MIPI_CTRL_CAP_EN       BIT(0)
 
 #define RKCIF_MIPI_CTRL0_DT_ID(id)    ((id) << 10)
@@ -433,6 +440,15 @@ rkcif_rk3568_mipi_ctrl0(struct rkcif_stream *stream,
 const struct rkcif_mipi_match_data rkcif_rk3568_vicap_mipi_match_data = {
 	.mipi_num = 1,
 	.int_err_mask = RK3568_MIPI_INT_ERRORS,
+	/*
+	 * Raise the urgency of the DMA writes once the FIFO fills to the
+	 * water line, with the vendor kernel's values (the reset value 0x1
+	 * leaves them off).
+	 */
+	.mipi_ctrl = RK3568_MIPI_CTRL_PRESS(3) | RK3568_MIPI_CTRL_PRESS_EN |
+		     RK3568_MIPI_CTRL_HURRY(3) | RK3568_MIPI_CTRL_HURRY_EN |
+		     RK3568_MIPI_CTRL_WATER_LINE_25 |
+		     RK3568_MIPI_CTRL_WATER_LINE_EN,
 	.mipi_ctrl0 = rkcif_rk3568_mipi_ctrl0,
 	.regs = {
 		[RKCIF_MIPI_CTRL] = 0x20,
@@ -544,6 +560,7 @@ rkcif_rk3588_mipi_ctrl0(struct rkcif_stream *stream,
 
 const struct rkcif_mipi_match_data rkcif_rk3588_vicap_mipi_match_data = {
 	.mipi_num = 6,
+	.mipi_ctrl = RK3588_MIPI_CTRL_CAP_EN,
 	.mipi_ctrl0 = rkcif_rk3588_mipi_ctrl0,
 	.regs = {
 		[RKCIF_MIPI_CTRL] = 0x20,
@@ -896,12 +913,7 @@ static int rkcif_mipi_start_streaming(struct rkcif_stream *stream)
 
 	rkcif_mipi_side_start(stream, active_out_fmt);
 
-	/*
-	 * TODO: This bit has a different meaning on the RK3568, but it is
-	 * set there by default anyway. While correct, this is not exactly
-	 * nice and shall be reworked during the next refactoring.
-	 */
-	rkcif_mipi_write(interface, RKCIF_MIPI_CTRL, RK3588_MIPI_CTRL_CAP_EN);
+	rkcif_mipi_write(interface, RKCIF_MIPI_CTRL, match_data->mipi_ctrl);
 
 	ret = 0;
 

@@ -210,6 +210,8 @@ struct rkcif_mipi_match_data {
 	unsigned int regs_id[RKCIF_ID_MAX][RKCIF_MIPI_ID_REGISTER_MAX];
 	/* the error bits of the interrupt enable and status registers */
 	u32 int_err_mask;
+	/* the path control register's value while streaming */
+	u32 mipi_ctrl;
 	u32 (*mipi_ctrl0)(struct rkcif_stream *stream,
 			  const struct rkcif_output_fmt *active_out_fmt);
 	struct {

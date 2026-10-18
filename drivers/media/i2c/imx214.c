@@ -225,6 +225,10 @@
 #define IMX214_PIXEL_ARRAY_WIDTH	4208U
 #define IMX214_PIXEL_ARRAY_HEIGHT	3120U
 
+/* the smallest window, the sensor's X_SIZE_MIN and Y_SIZE_MIN */
+#define IMX214_WINDOW_MIN_WIDTH		256U
+#define IMX214_WINDOW_MIN_HEIGHT	144U
+
 static const char * const imx214_supply_name[] = {
 	"vdda",
 	"vddd",
@@ -732,6 +736,38 @@ static const struct imx214_mode {
 	},
 };
 
+/*
+ * The table's mode of a size, or else, for any other size, a window of that
+ * size from the middle of the pixel array, read out unbinned with the full
+ * mode's settings.  Window sizes are multiples of 4: the window's corner
+ * stays on an even pixel, keeping the Bayer order, and RAW10 lines are whole
+ * bytes.
+ */
+static const struct imx214_mode *imx214_find_mode(u32 width, u32 height,
+						  struct imx214_mode *window)
+{
+	unsigned int i;
+
+	for (i = 0; i < ARRAY_SIZE(imx214_modes); i++)
+		if (imx214_modes[i].width == width &&
+		    imx214_modes[i].height == height)
+			return &imx214_modes[i];
+
+	*window = imx214_modes[0];
+	window->width = clamp(ALIGN_DOWN(width, 4), IMX214_WINDOW_MIN_WIDTH,
+			      IMX214_PIXEL_ARRAY_WIDTH);
+	window->height = clamp(ALIGN_DOWN(height, 4), IMX214_WINDOW_MIN_HEIGHT,
+			       IMX214_PIXEL_ARRAY_HEIGHT);
+	window->crop.left = IMX214_PIXEL_ARRAY_LEFT +
+			    (IMX214_PIXEL_ARRAY_WIDTH - window->width) / 2;
+	window->crop.top = IMX214_PIXEL_ARRAY_TOP +
+			   (IMX214_PIXEL_ARRAY_HEIGHT - window->height) / 2;
+	window->crop.width = window->width;
+	window->crop.height = window->height;
+
+	return window;
+}
+
 static inline struct imx214 *to_imx214(struct v4l2_subdev *sd)
 {
 	return container_of(sd, struct imx214, sd);
@@ -838,8 +874,17 @@ static int imx214_enum_frame_size(struct v4l2_subdev *subdev,
 	if (fse->code != code)
 		return -EINVAL;
 
-	if (fse->index >= ARRAY_SIZE(imx214_modes))
+	if (fse->index > ARRAY_SIZE(imx214_modes))
 		return -EINVAL;
+
+	/* after the modes: any other size, as a window */
+	if (fse->index == ARRAY_SIZE(imx214_modes)) {
+		fse->min_width = IMX214_WINDOW_MIN_WIDTH;
+		fse->max_width = IMX214_PIXEL_ARRAY_WIDTH;
+		fse->min_height = IMX214_WINDOW_MIN_HEIGHT;
+		fse->max_height = IMX214_PIXEL_ARRAY_HEIGHT;
+		return 0;
+	}
 
 	fse->min_width = fse->max_width = imx214_modes[fse->index].width;
 	fse->min_height = fse->max_height = imx214_modes[fse->index].height;
@@ -886,11 +931,10 @@ static int imx214_set_format(struct v4l2_subdev *sd,
 	struct v4l2_mbus_framefmt *__format;
 	struct v4l2_rect *__crop;
 	const struct imx214_mode *mode;
+	struct imx214_mode window;
 
-	mode = v4l2_find_nearest_size(imx214_modes,
-				      ARRAY_SIZE(imx214_modes), width, height,
-				      format->format.width,
-				      format->format.height);
+	mode = imx214_find_mode(format->format.width, format->format.height,
+				&window);
 
 	imx214_update_pad_format(imx214, mode, &format->format,
 				 format->format.code);
@@ -1553,11 +1597,35 @@ static int imx214_ctrls_init(struct imx214 *imx214)
 	return 0;
 };
 
+/* the full mode's readout narrowed to a window */
+static int imx214_write_window(struct imx214 *imx214,
+			       const struct v4l2_rect *crop)
+{
+	u32 x = crop->left - IMX214_PIXEL_ARRAY_LEFT;
+	u32 y = crop->top - IMX214_PIXEL_ARRAY_TOP;
+	int ret = 0;
+
+	cci_write(imx214->regmap, IMX214_REG_X_ADD_STA, x, &ret);
+	cci_write(imx214->regmap, IMX214_REG_Y_ADD_STA, y, &ret);
+	cci_write(imx214->regmap, IMX214_REG_X_ADD_END,
+		  x + crop->width - 1, &ret);
+	cci_write(imx214->regmap, IMX214_REG_Y_ADD_END,
+		  y + crop->height - 1, &ret);
+	cci_write(imx214->regmap, IMX214_REG_X_OUTPUT_SIZE, crop->width, &ret);
+	cci_write(imx214->regmap, IMX214_REG_Y_OUTPUT_SIZE, crop->height, &ret);
+	cci_write(imx214->regmap, IMX214_REG_DIG_CROP_WIDTH, crop->width, &ret);
+	cci_write(imx214->regmap, IMX214_REG_DIG_CROP_HEIGHT, crop->height,
+		  &ret);
+
+	return ret;
+}
+
 static int imx214_start_streaming(struct imx214 *imx214)
 {
 	const struct v4l2_mbus_framefmt *fmt;
 	struct v4l2_subdev_state *state;
 	const struct imx214_mode *mode;
+	struct imx214_mode window;
 	int bit_rate_mbps;
 	int ret;
 
@@ -1592,13 +1660,21 @@ static int imx214_start_streaming(struct imx214 *imx214)
 
 	state = v4l2_subdev_get_locked_active_state(&imx214->sd);
 	fmt = v4l2_subdev_state_get_format(state, 0);
-	mode = v4l2_find_nearest_size(imx214_modes, ARRAY_SIZE(imx214_modes),
-				      width, height, fmt->width, fmt->height);
+	mode = imx214_find_mode(fmt->width, fmt->height, &window);
 	ret = cci_multi_reg_write(imx214->regmap, mode->reg_table,
 				  mode->num_of_regs, NULL);
 	if (ret < 0) {
 		dev_err(imx214->dev, "could not sent mode table %d\n", ret);
 		return ret;
+	}
+
+	if (mode == &window) {
+		ret = imx214_write_window(imx214, &mode->crop);
+		if (ret < 0) {
+			dev_err(imx214->dev, "could not set the window %d\n",
+				ret);
+			return ret;
+		}
 	}
 
 	usleep_range(10000, 10500);
@@ -1698,15 +1774,14 @@ static int imx214_enum_frame_interval(struct v4l2_subdev *subdev,
 {
 	struct imx214 *imx214 = to_imx214(subdev);
 	const struct imx214_mode *mode;
+	struct imx214_mode window;
 
 	dev_warn_once(imx214->dev, "frame_interval functions return an unreliable value for compatibility reasons. Use the VBLANK and HBLANK controls to determine the correct frame rate.\n");
 
 	if (fie->index != 0)
 		return -EINVAL;
 
-	mode = v4l2_find_nearest_size(imx214_modes,
-				ARRAY_SIZE(imx214_modes), width, height,
-				fie->width, fie->height);
+	mode = imx214_find_mode(fie->width, fie->height, &window);
 
 	fie->code = imx214_get_format_code(imx214);
 	fie->width = mode->width;

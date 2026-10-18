@@ -45,6 +45,8 @@
 #define RK3568_MIPI_CTRL_HURRY_EN     BIT(4)
 #define RK3568_MIPI_CTRL_WATER_LINE_25 (0x2 << 1)
 #define RK3568_MIPI_CTRL_WATER_LINE_EN BIT(0)
+#define RK3568_MIPI_CTRL_TUNABLE      (GENMASK(14, 12) | GENMASK(6, 4) | \
+				       GENMASK(2, 0))
 
 #define RK3588_MIPI_CTRL_CAP_EN       BIT(0)
 
@@ -449,6 +451,7 @@ const struct rkcif_mipi_match_data rkcif_rk3568_vicap_mipi_match_data = {
 		     RK3568_MIPI_CTRL_HURRY(3) | RK3568_MIPI_CTRL_HURRY_EN |
 		     RK3568_MIPI_CTRL_WATER_LINE_25 |
 		     RK3568_MIPI_CTRL_WATER_LINE_EN,
+	.mipi_ctrl_tunable = RK3568_MIPI_CTRL_TUNABLE,
 	.mipi_ctrl0 = rkcif_rk3568_mipi_ctrl0,
 	.regs = {
 		[RKCIF_MIPI_CTRL] = 0x20,
@@ -786,8 +789,11 @@ static struct {
 	dma_addr_t dma;
 	size_t size;
 	struct debugfs_blob_wrapper blob;
-	struct dentry *dir;
+	struct dentry *file;
 } rkcif_side;
+
+/* rkcif/ in debugfs */
+static struct dentry *rkcif_debugfs;
 
 static void rkcif_mipi_side_start(struct rkcif_stream *stream,
 				  const struct rkcif_output_fmt *fmt)
@@ -831,11 +837,10 @@ static void rkcif_mipi_side_start(struct rkcif_stream *stream,
 	rkcif_side.blob.data = rkcif_side.cpu;
 	rkcif_side.blob.size = size;
 
-	if (!rkcif_side.dir) {
-		rkcif_side.dir = debugfs_create_dir("rkcif", NULL);
-		debugfs_create_blob("side", 0444, rkcif_side.dir,
-				    &rkcif_side.blob);
-	}
+	if (!rkcif_side.file)
+		rkcif_side.file = debugfs_create_blob("side", 0444,
+						      rkcif_debugfs,
+						      &rkcif_side.blob);
 
 	rkcif_mipi_stream_write(side, RKCIF_MIPI_FRAME0_ADDR_Y, rkcif_side.dma);
 	rkcif_mipi_stream_write(side, RKCIF_MIPI_FRAME1_ADDR_Y, rkcif_side.dma);
@@ -913,7 +918,10 @@ static int rkcif_mipi_start_streaming(struct rkcif_stream *stream)
 
 	rkcif_mipi_side_start(stream, active_out_fmt);
 
-	rkcif_mipi_write(interface, RKCIF_MIPI_CTRL, match_data->mipi_ctrl);
+	rkcif_mipi_write(interface, RKCIF_MIPI_CTRL,
+			 (match_data->mipi_ctrl & ~match_data->mipi_ctrl_tunable) |
+			 (READ_ONCE(interface->mipi_ctrl) &
+			  match_data->mipi_ctrl_tunable));
 
 	ret = 0;
 
@@ -1031,6 +1039,34 @@ irqreturn_t rkcif_mipi_isr(int irq, void *ctx)
 	return ret;
 }
 
+/*
+ * rkcif/mipiN_ctrl: the path control register's value from the next stream
+ * start on, for trying other DMA urgency settings. Only the bits the SoC lets
+ * be tuned are used.
+ */
+static void rkcif_mipi_debugfs_init(struct rkcif_device *rkcif)
+{
+	const struct rkcif_mipi_match_data *match_data = rkcif->match_data->mipi;
+	char name[16];
+
+	rkcif_debugfs = debugfs_create_dir("rkcif", NULL);
+
+	if (!match_data->mipi_ctrl_tunable)
+		return;
+
+	for (unsigned int i = 0; i < match_data->mipi_num; i++) {
+		struct rkcif_interface *interface =
+			&rkcif->interfaces[RKCIF_MIPI_BASE + i];
+
+		if (!interface->streams_num)
+			continue;
+
+		snprintf(name, sizeof(name), "mipi%u_ctrl", i);
+		debugfs_create_x32(name, 0644, rkcif_debugfs,
+				   &interface->mipi_ctrl);
+	}
+}
+
 int rkcif_mipi_register(struct rkcif_device *rkcif)
 {
 	int ret;
@@ -1047,6 +1083,7 @@ int rkcif_mipi_register(struct rkcif_device *rkcif)
 		interface->in_fmts = mipi_in_fmts;
 		interface->in_fmts_num = ARRAY_SIZE(mipi_in_fmts);
 		interface->set_crop = rkcif_mipi_set_crop;
+		interface->mipi_ctrl = rkcif->match_data->mipi->mipi_ctrl;
 		interface->streams_num = 0;
 		ret = rkcif_interface_register(rkcif, interface);
 		if (ret)
@@ -1069,6 +1106,8 @@ int rkcif_mipi_register(struct rkcif_device *rkcif)
 		}
 	}
 
+	rkcif_mipi_debugfs_init(rkcif);
+
 	return 0;
 
 err:
@@ -1089,7 +1128,8 @@ void rkcif_mipi_unregister(struct rkcif_device *rkcif)
 	if (!rkcif->match_data->mipi)
 		return;
 
-	debugfs_remove_recursive(rkcif_side.dir);
+	debugfs_remove_recursive(rkcif_debugfs);
+	rkcif_debugfs = NULL;
 	if (rkcif_side.cpu)
 		dma_free_coherent(rkcif->dev, rkcif_side.size, rkcif_side.cpu,
 				  rkcif_side.dma);

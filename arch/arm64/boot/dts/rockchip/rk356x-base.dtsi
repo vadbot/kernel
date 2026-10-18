@@ -940,11 +940,13 @@
 	qos_vicap0: qos@fe148080 {
 		compatible = "rockchip,rk3568-qos", "syscon";
 		reg = <0x0 0xfe148080 0x0 0x20>;
+		priority-init = <0x202>;
 	};
 
 	qos_vicap1: qos@fe148100 {
 		compatible = "rockchip,rk3568-qos", "syscon";
 		reg = <0x0 0xfe148100 0x0 0x20>;
+		priority-init = <0x202>;
 	};
 
 	qos_vpu: qos@fe150000 {

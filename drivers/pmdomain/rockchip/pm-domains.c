@@ -90,6 +90,18 @@ struct rockchip_pmu_info {
 #define QOS_SATURATION		0x14
 #define QOS_EXTCONTROL		0x18
 
+/* the registers in qos_save_regs[] order, and their init properties */
+static const struct {
+	unsigned int reg;
+	const char *prop;
+} rockchip_qos_init[MAX_QOS_REGS_NUM] = {
+	{ QOS_PRIORITY, "priority-init" },
+	{ QOS_MODE, "mode-init" },
+	{ QOS_BANDWIDTH, "bandwidth-init" },
+	{ QOS_SATURATION, "saturation-init" },
+	{ QOS_EXTCONTROL, "extcontrol-init" },
+};
+
 struct rockchip_pm_domain {
 	struct generic_pm_domain genpd;
 	const struct rockchip_domain_info *info;
@@ -97,6 +109,9 @@ struct rockchip_pm_domain {
 	int num_qos;
 	struct regmap **qos_regmap;
 	u32 *qos_save_regs[MAX_QOS_REGS_NUM];
+	/* the device tree's values, written after each power on */
+	u32 *qos_init_regs[MAX_QOS_REGS_NUM];
+	u8 *qos_init_mask;
 	int num_clks;
 	struct clk_bulk_data *clks;
 	struct device_node *node;
@@ -502,6 +517,18 @@ static int rockchip_pmu_restore_qos(struct rockchip_pm_domain *pd)
 	return 0;
 }
 
+static void rockchip_pmu_init_qos(struct rockchip_pm_domain *pd)
+{
+	int i, j;
+
+	for (i = 0; i < pd->num_qos; i++)
+		for (j = 0; j < MAX_QOS_REGS_NUM; j++)
+			if (pd->qos_init_mask[i] & BIT(j))
+				regmap_write(pd->qos_regmap[i],
+					     rockchip_qos_init[j].reg,
+					     pd->qos_init_regs[j][i]);
+}
+
 static bool rockchip_pmu_domain_is_on(struct rockchip_pm_domain *pd)
 {
 	struct rockchip_pmu *pmu = pd->pmu;
@@ -682,6 +709,7 @@ static int rockchip_pd_power(struct rockchip_pm_domain *pd, bool power_on)
 			goto out;
 
 		rockchip_pmu_restore_qos(pd);
+		rockchip_pmu_init_qos(pd);
 	}
 
 out:
@@ -799,7 +827,7 @@ static int rockchip_pm_add_one_domain(struct rockchip_pmu *pmu,
 	const struct rockchip_domain_info *pd_info;
 	struct rockchip_pm_domain *pd;
 	struct device_node *qos_node;
-	int i, j;
+	int i, j, k;
 	u32 id;
 	int error;
 
@@ -879,10 +907,21 @@ static int rockchip_pm_add_one_domain(struct rockchip_pmu *pmu,
 							    pd->num_qos,
 							    sizeof(u32),
 							    GFP_KERNEL);
-			if (!pd->qos_save_regs[j]) {
+			pd->qos_init_regs[j] = devm_kcalloc(pmu->dev,
+							    pd->num_qos,
+							    sizeof(u32),
+							    GFP_KERNEL);
+			if (!pd->qos_save_regs[j] || !pd->qos_init_regs[j]) {
 				error = -ENOMEM;
 				goto err_unprepare_clocks;
 			}
+		}
+
+		pd->qos_init_mask = devm_kcalloc(pmu->dev, pd->num_qos,
+						 sizeof(u8), GFP_KERNEL);
+		if (!pd->qos_init_mask) {
+			error = -ENOMEM;
+			goto err_unprepare_clocks;
 		}
 
 		for (j = 0; j < pd->num_qos; j++) {
@@ -892,11 +931,28 @@ static int rockchip_pm_add_one_domain(struct rockchip_pmu *pmu,
 				goto err_unprepare_clocks;
 			}
 			pd->qos_regmap[j] = syscon_node_to_regmap(qos_node);
+			for (k = 0; k < MAX_QOS_REGS_NUM; k++)
+				if (!of_property_read_u32(qos_node,
+							  rockchip_qos_init[k].prop,
+							  &pd->qos_init_regs[k][j]))
+					pd->qos_init_mask[j] |= BIT(k);
 			of_node_put(qos_node);
 			if (IS_ERR(pd->qos_regmap[j])) {
 				error = -ENODEV;
 				goto err_unprepare_clocks;
 			}
+		}
+
+		/* a domain that is on already gets them now */
+		if (memchr_inv(pd->qos_init_mask, 0, pd->num_qos) &&
+		    rockchip_pmu_domain_is_on(pd)) {
+			error = clk_bulk_enable(pd->num_clks, pd->clks);
+			if (error)
+				goto err_unprepare_clocks;
+			rockchip_pmu_ungate_clk(pd, true);
+			rockchip_pmu_init_qos(pd);
+			rockchip_pmu_ungate_clk(pd, false);
+			clk_bulk_disable(pd->num_clks, pd->clks);
 		}
 	}
 

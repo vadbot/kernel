@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/soc/rockchip/rockchip,qos.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Rockchip NoC QoS generator
+
+maintainers:
+  - Heiko Stuebner <heiko@sntech.de>
+
+description:
+  The QoS generator of an interconnect master, between the master and the
+  NoC. It sets the priority of the master's transactions against the
+  other masters', and can shape its bandwidth. A power domain lists the generators of its
+  masters in pm_qos, saves their registers before it powers off and
+  restores them after it powers on. The init properties are written
+  after each power on; the registers without one keep their values.
+
+properties:
+  compatible:
+    items:
+      - enum:
+          - rockchip,px30-qos
+          - rockchip,rk3036-qos
+          - rockchip,rk3066-qos
+          - rockchip,rk3128-qos
+          - rockchip,rk3228-qos
+          - rockchip,rk3288-qos
+          - rockchip,rk3368-qos
+          - rockchip,rk3399-qos
+          - rockchip,rk3528-qos
+          - rockchip,rk3562-qos
+          - rockchip,rk3568-qos
+          - rockchip,rk3576-qos
+          - rockchip,rk3588-qos
+          - rockchip,rv1126-qos
+      - const: syscon
+
+  reg:
+    maxItems: 1
+
+  priority-init:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description:
+      The PRIORITY register (offset 0x8), two priority levels in bits 9:8
+      and 1:0, 3 the highest.
+
+  mode-init:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: The MODE register (offset 0xc).
+
+  bandwidth-init:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: The BANDWIDTH register (offset 0x10).
+
+  saturation-init:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: The SATURATION register (offset 0x14).
+
+  extcontrol-init:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: The EXTCONTROL register (offset 0x18).
+
+required:
+  - compatible
+  - reg
+
+additionalProperties: false
+
+examples:
+  - |
+    qos@fe148080 {
+        compatible = "rockchip,rk3568-qos", "syscon";
+        reg = <0xfe148080 0x20>;
+        priority-init = <0x202>;
+    };

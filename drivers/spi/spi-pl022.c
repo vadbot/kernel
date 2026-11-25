@@ -35,6 +35,7 @@
 #include <linux/pinctrl/consumer.h>
 #include <linux/minmax.h>
 #include <linux/reset.h>
+#include <linux/platform_device.h>
 
 /*
  * This macro is used to define some register default values.
@@ -2185,6 +2186,174 @@ static struct amba_driver pl022_driver = {
 	.probe		= pl022_probe,
 	.remove		= pl022_remove,
 };
+
+/*
+ * StarFive JH7110 platform-bus PL022 support.
+ *
+ * The JH7110 SPI controllers are also exposed to the SPI framework through a
+ * platform device so that device-tree overlays (e.g. the EVB SPI overlay) can
+ * enable a PL022 controller by compatible match without relying on the AMBA
+ * match alone.  The AMBA driver above still owns the primecell; this platform
+ * driver mirrors the same setup for the platform binding.
+ */
+static int starfive_pl022_probe(struct platform_device *pdev)
+{
+	struct device *dev = &pdev->dev;
+	struct pl022 *pl022;
+	struct pl022_ssp_controller *platform_info;
+	struct spi_controller *host;
+	struct resource *res;
+	int irq;
+	int ret;
+
+	/*
+	 * Platform data: no board-provided data, so fall back to the device
+	 * tree and, failing that, to the standard PL022 defaults.
+	 */
+	platform_info = dev_get_platdata(dev);
+	if (!platform_info && IS_ENABLED(CONFIG_OF))
+		platform_info = pl022_platform_data_dt_get(dev);
+	if (!platform_info) {
+		dev_err(dev, "probe: no platform data defined\n");
+		return -ENODEV;
+	}
+
+	/* Allocate host with space for data */
+	host = devm_spi_alloc_host(dev, sizeof(struct pl022));
+	if (host == NULL) {
+		dev_err(dev, "probe - cannot alloc SPI host\n");
+		return -ENOMEM;
+	}
+	pl022 = spi_controller_get_devdata(host);
+	platform_set_drvdata(pdev, pl022);
+	pl022->host = host;
+	pl022->host_info = platform_info;
+	pl022->adev = NULL;
+	pl022->vendor = &vendor_arm;
+
+	/* Map registers */
+	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
+	if (!res) {
+		dev_err(dev, "probe - no register region\n");
+		return -ENODEV;
+	}
+	pl022->phybase = res->start;
+	pl022->virtbase = devm_ioremap_resource(dev, res);
+	if (IS_ERR(pl022->virtbase)) {
+		ret = PTR_ERR(pl022->virtbase);
+		dev_err(dev, "probe - cannot map registers (%d)\n", ret);
+		return ret;
+	}
+
+	/* Get the clock */
+	pl022->clk = devm_clk_get_enabled(dev, NULL);
+	if (IS_ERR(pl022->clk)) {
+		ret = PTR_ERR(pl022->clk);
+		dev_err(dev, "probe - cannot get clock\n");
+		return ret;
+	}
+
+	/* Get the reset control (optional on this platform) */
+	pl022->rst = devm_reset_control_get(dev, NULL);
+	if (!IS_ERR(pl022->rst)) {
+		ret = reset_control_deassert(pl022->rst);
+		if (ret) {
+			dev_err(dev, "probe - cannot deassert reset (%d)\n", ret);
+			return ret;
+		}
+	} else if (PTR_ERR(pl022->rst) != -ENOENT) {
+		dev_warn(dev, "probe - no reset control\n");
+	}
+
+	/* Get the IRQ */
+	irq = platform_get_irq(pdev, 0);
+	if (irq < 0) {
+		dev_err(dev, "probe - cannot get IRQ\n");
+		return irq;
+	}
+	ret = devm_request_irq(dev, irq, pl022_interrupt_handler, 0,
+			       "pl022", pl022);
+	if (ret) {
+		dev_err(dev, "probe - cannot request IRQ (%d)\n", ret);
+		return ret;
+	}
+
+	/*
+	 * Bus Number Which has been Assigned to this SSP controller
+	 * on this board
+	 */
+	host->bus_num = platform_info->bus_id;
+	host->cleanup = pl022_cleanup;
+	host->setup = pl022_setup;
+	host->auto_runtime_pm = true;
+	host->transfer_one = pl022_transfer_one;
+	host->set_cs = pl022_cs_control;
+	host->handle_err = pl022_handle_err;
+	host->unprepare_transfer_hardware = pl022_unprepare_transfer_hardware;
+	host->rt = platform_info->rt;
+	host->use_gpio_descriptors = true;
+
+	host->mode_bits = SPI_CPOL | SPI_CPHA | SPI_CS_HIGH | SPI_LOOP;
+	if (pl022->vendor->extended_cr)
+		host->mode_bits |= SPI_LSB_FIRST;
+
+	/* Disable SSP */
+	writew((readw(SSP_CR1(pl022->virtbase)) & (~SSP_CR1_MASK_SSE)),
+	       SSP_CR1(pl022->virtbase));
+	load_ssp_default_config(pl022);
+
+	ret = spi_register_controller(host);
+	if (ret) {
+		dev_err(dev, "problem registering spi host\n");
+		return ret;
+	}
+
+	if (platform_info->autosuspend_delay > 0) {
+		pm_runtime_set_autosuspend_delay(dev,
+			platform_info->autosuspend_delay);
+		pm_runtime_use_autosuspend(dev);
+	}
+	pm_runtime_put(dev);
+
+	dev_info(dev, "probe succeeded\n");
+	return 0;
+}
+
+static void starfive_pl022_remove(struct platform_device *pdev)
+{
+	struct pl022 *pl022 = platform_get_drvdata(pdev);
+
+	if (!pl022)
+		return;
+
+	spi_unregister_controller(pl022->host);
+
+	/*
+	 * undo pm_runtime_put() in probe.  I assume that we're not
+	 * accessing the primecell here.
+	 */
+	pm_runtime_get_noresume(&pdev->dev);
+
+	load_ssp_default_config(pl022);
+	if (pl022->host_info->enable_dma)
+		pl022_dma_remove(pl022);
+}
+
+static const struct of_device_id starfive_of_pl022_match[] = {
+	{ .compatible = "starfive,jh7110-spi-pl022", },
+	{ }
+};
+MODULE_DEVICE_TABLE(of, starfive_of_pl022_match);
+
+static struct platform_driver starfive_pl022_driver = {
+	.probe  = starfive_pl022_probe,
+	.remove = starfive_pl022_remove,
+	.driver = {
+		.name = "pl022-starfive",
+		.of_match_table = starfive_of_pl022_match,
+	},
+};
+module_platform_driver(starfive_pl022_driver);
 
 static int __init pl022_init(void)
 {

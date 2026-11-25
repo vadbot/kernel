@@ -2367,18 +2367,33 @@ static struct platform_driver starfive_pl022_driver = {
 		.pm = pm_ptr(&pl022_dev_pm_ops),
 	},
 };
-module_platform_driver(starfive_pl022_driver);
-
 static int __init pl022_init(void)
 {
-	return amba_driver_register(&pl022_driver);
+	int ret;
+
+	/*
+	 * The StarFive platform-bus PL022 (overlay support) and the standard
+	 * AMBA PL022 are registered together so the driver also builds cleanly
+	 * as a module, where a separate module_platform_driver() would clash
+	 * with subsys_initcall().
+	 */
+	ret = platform_driver_register(&starfive_pl022_driver);
+	if (ret)
+		return ret;
+
+	ret = amba_driver_register(&pl022_driver);
+	if (ret)
+		platform_driver_unregister(&starfive_pl022_driver);
+	return ret;
 }
-subsys_initcall(pl022_init);
 
 static void __exit pl022_exit(void)
 {
 	amba_driver_unregister(&pl022_driver);
+	platform_driver_unregister(&starfive_pl022_driver);
 }
+subsys_initcall(pl022_init);
+
 module_exit(pl022_exit);
 
 MODULE_AUTHOR("Linus Walleij <linus.walleij@stericsson.com>");

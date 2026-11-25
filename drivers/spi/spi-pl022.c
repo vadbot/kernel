@@ -1980,6 +1980,13 @@ static int pl022_probe(struct amba_device *adev, const struct amba_id *id)
 	}
 	dev_dbg(dev, "probe succeeded\n");
 
+	/*
+	 * Default the AMBA controller to a 100ms autosuspend so the SPI clock
+	 * is gated when idle; the device tree can still override the delay.
+	 */
+	if (platform_info->autosuspend_delay <= 0)
+		platform_info->autosuspend_delay = 100;
+
 	/* let runtime pm put suspend */
 	if (platform_info->autosuspend_delay > 0) {
 		dev_info(&adev->dev,

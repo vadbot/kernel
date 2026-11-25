@@ -2351,6 +2351,13 @@ static struct platform_driver starfive_pl022_driver = {
 	.driver = {
 		.name = "pl022-starfive",
 		.of_match_table = starfive_of_pl022_match,
+		/*
+		 * The platform-bound controller must take part in runtime and
+		 * system PM (clock gating via the SSP clock) just like the
+		 * AMBA one; without this the overlay-registered device trips
+		 * the power-device check under CONFIG_PM.
+		 */
+		.pm = pm_ptr(&pl022_dev_pm_ops),
 	},
 };
 module_platform_driver(starfive_pl022_driver);

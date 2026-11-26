@@ -386,13 +386,6 @@ static int seeed_panel_probe(struct i2c_client *client)
 		return -EIO;
 	}
 
-	seeed_panel = devm_kzalloc(&client->dev, sizeof(struct seeed_panel_dev), GFP_KERNEL);
-	if (!seeed_panel)
-		return -ENOMEM;
-
-	seeed_panel->client = client;
-	i2c_set_clientdata(client, seeed_panel);
-
 	seeed_panel_i2c_read(client, REG_ID, &reg_value);
 	switch (reg_value) {
 	case 0xde: /* ver 1 */
@@ -403,6 +396,15 @@ static int seeed_panel_probe(struct i2c_client *client)
 		dev_err(&client->dev, "Unknown Atmel firmware revision: 0x%02x\n", reg_value);
 		return -ENODEV;
 	}
+
+	seeed_panel = devm_drm_panel_alloc(&client->dev, struct seeed_panel_dev,
+					   base, &seeed_panel_funcs,
+					   DRM_MODE_CONNECTOR_DSI);
+	if (IS_ERR(seeed_panel))
+		return PTR_ERR(seeed_panel);
+
+	seeed_panel->client = client;
+	i2c_set_clientdata(client, seeed_panel);
 
 	seeed_panel_i2c_write(client, REG_POWERON, 0);
 
@@ -421,12 +423,6 @@ static int seeed_panel_probe(struct i2c_client *client)
 		return -EPROBE_DEFER;
 	}
 
-	drm_panel_init(&seeed_panel->base, dev, &seeed_panel_funcs,
-			DRM_MODE_CONNECTOR_DSI);
-
-	/* This appears last, as it's what will unblock the DSI host
-	 * driver's component bind function.
-	 */
 	drm_panel_add(&seeed_panel->base);
 
 	info.node = of_node_get(of_graph_get_remote_port(endpoint));

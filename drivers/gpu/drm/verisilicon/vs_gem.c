@@ -6,7 +6,9 @@
 #include <linux/dma-buf.h>
 #include <linux/of_reserved_mem.h>
 #include <drm/drm_device.h>
+#include <drm/drm_gem.h>
 #include <drm/drm_gem_dma_helper.h>
+#include <drm/drm_print.h>
 
 #include "vs_drv.h"
 #include "vs_gem.h"

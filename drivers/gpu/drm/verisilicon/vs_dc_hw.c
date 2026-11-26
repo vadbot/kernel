@@ -1094,10 +1094,10 @@ static const struct vs_dc_info dc_info[] = {
 		.planes			= dc_hw_planes[DC_REV_0],
 		.layer_num		= 6,
 		.max_bpc		= 10,
-		.color_formats	= DRM_COLOR_FORMAT_RGB444 |
-						  DRM_COLOR_FORMAT_YCBCR444 |
-						  DRM_COLOR_FORMAT_YCBCR422 |
-						  DRM_COLOR_FORMAT_YCBCR420,
+		.color_formats	= DRM_OUTPUT_COLOR_FORMAT_RGB444 |
+						  DRM_OUTPUT_COLOR_FORMAT_YCBCR444 |
+						  DRM_OUTPUT_COLOR_FORMAT_YCBCR422 |
+						  DRM_OUTPUT_COLOR_FORMAT_YCBCR420,
 		.gamma_size		= GAMMA_EX_SIZE,
 		.gamma_bits		= 12,
 		.pitch_alignment	= 32,
@@ -1115,10 +1115,10 @@ static const struct vs_dc_info dc_info[] = {
 		.planes			= dc_hw_planes[DC_REV_1],
 		.layer_num		= 4,
 		.max_bpc		= 10,
-		.color_formats	= DRM_COLOR_FORMAT_RGB444 |
-						  DRM_COLOR_FORMAT_YCBCR444 |
-						  DRM_COLOR_FORMAT_YCBCR422 |
-						  DRM_COLOR_FORMAT_YCBCR420,
+		.color_formats	= DRM_OUTPUT_COLOR_FORMAT_RGB444 |
+						  DRM_OUTPUT_COLOR_FORMAT_YCBCR444 |
+						  DRM_OUTPUT_COLOR_FORMAT_YCBCR422 |
+						  DRM_OUTPUT_COLOR_FORMAT_YCBCR420,
 		.gamma_size		= GAMMA_EX_SIZE,
 		.gamma_bits		= 12,
 		.pitch_alignment	= 32,
@@ -1136,10 +1136,10 @@ static const struct vs_dc_info dc_info[] = {
 		.planes			= dc_hw_planes[DC_REV_2],
 		.layer_num		= 6,
 		.max_bpc		= 10,
-		.color_formats	= DRM_COLOR_FORMAT_RGB444 |
-						  DRM_COLOR_FORMAT_YCBCR444 |
-						  DRM_COLOR_FORMAT_YCBCR422 |
-						  DRM_COLOR_FORMAT_YCBCR420,
+		.color_formats	= DRM_OUTPUT_COLOR_FORMAT_RGB444 |
+						  DRM_OUTPUT_COLOR_FORMAT_YCBCR444 |
+						  DRM_OUTPUT_COLOR_FORMAT_YCBCR422 |
+						  DRM_OUTPUT_COLOR_FORMAT_YCBCR420,
 		.gamma_size		= GAMMA_EX_SIZE,
 		.gamma_bits		= 12,
 		.pitch_alignment	= 32,

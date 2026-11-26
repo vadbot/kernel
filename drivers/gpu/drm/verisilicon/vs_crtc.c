@@ -267,7 +267,7 @@ static bool vs_crtc_mode_fixup(struct drm_crtc *crtc,
 }
 
 static void vs_crtc_atomic_enable(struct drm_crtc *crtc,
-					struct drm_atomic_state *state)
+					struct drm_atomic_commit *state)
 {
 	struct vs_crtc *vs_crtc = to_vs_crtc(crtc);
 	struct vs_crtc_state *vs_crtc_state = to_vs_crtc_state(crtc->state);
@@ -280,7 +280,7 @@ static void vs_crtc_atomic_enable(struct drm_crtc *crtc,
 }
 
 static void vs_crtc_atomic_disable(struct drm_crtc *crtc,
-					struct drm_atomic_state *state)
+					struct drm_atomic_commit *state)
 {
 	struct vs_crtc *vs_crtc = to_vs_crtc(crtc);
 
@@ -298,7 +298,7 @@ static void vs_crtc_atomic_disable(struct drm_crtc *crtc,
 }
 
 static void vs_crtc_atomic_begin(struct drm_crtc *crtc,
-				  struct drm_atomic_state *state)
+				  struct drm_atomic_commit *state)
 {
 	struct drm_crtc_state *crtc_state = drm_atomic_get_new_crtc_state(state,
 									  crtc);
@@ -322,7 +322,7 @@ static void vs_crtc_atomic_begin(struct drm_crtc *crtc,
 }
 
 static void vs_crtc_atomic_flush(struct drm_crtc *crtc,
-				  struct drm_atomic_state *state)
+				  struct drm_atomic_commit *state)
 {
 	struct vs_crtc *vs_crtc = to_vs_crtc(crtc);
 	struct drm_pending_vblank_event *event = crtc->state->event;

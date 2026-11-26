@@ -25,6 +25,9 @@
 #define fourcc_mod_vs_get_type(val) \
 	(((val) & DRM_FORMAT_MOD_VS_TYPE_MASK) >> 54)
 
+static const struct drm_format_info *vs_get_format_info(u32 format,
+							u64 modifier);
+
 static struct drm_framebuffer_funcs vs_fb_funcs = {
 	.create_handle	= drm_gem_fb_create_handle,
 	.destroy	= drm_gem_fb_destroy,
@@ -33,7 +36,8 @@ static struct drm_framebuffer_funcs vs_fb_funcs = {
 
 static struct drm_framebuffer *
 vs_fb_alloc(struct drm_device *dev, const struct drm_mode_fb_cmd2 *mode_cmd,
-		 struct vs_gem_object **obj, unsigned int num_planes)
+		 struct vs_gem_object **obj, unsigned int num_planes,
+		 const struct drm_format_info *info)
 {
 	struct drm_framebuffer *fb;
 	int ret, i;
@@ -42,7 +46,16 @@ vs_fb_alloc(struct drm_device *dev, const struct drm_mode_fb_cmd2 *mode_cmd,
 	if (!fb)
 		return ERR_PTR(-ENOMEM);
 
-	drm_helper_mode_fill_fb_struct(dev, fb, mode_cmd);
+	/* 7.3.6: drm_helper_mode_fill_fb_struct() is gone; fill the fields
+	 * directly (format, size, modifier, pitches, offsets). */
+	fb->format = info;
+	fb->width = mode_cmd->width;
+	fb->height = mode_cmd->height;
+	fb->modifier = mode_cmd->modifier[0];
+	for (i = 0; i < num_planes; i++) {
+		fb->pitches[i] = mode_cmd->pitches[i];
+		fb->offsets[i] = mode_cmd->offsets[i];
+	}
 
 	for (i = 0; i < num_planes; i++)
 		fb->obj[i] = &obj[i]->base;
@@ -60,17 +73,22 @@ vs_fb_alloc(struct drm_device *dev, const struct drm_mode_fb_cmd2 *mode_cmd,
 
 static struct drm_framebuffer *vs_fb_create(struct drm_device *dev,
 					  struct drm_file *file_priv,
+					  const struct drm_format_info *info,
 					  const struct drm_mode_fb_cmd2 *mode_cmd)
 {
 	struct drm_framebuffer *fb;
-	const struct drm_format_info *info;
 	struct vs_gem_object *objs[MAX_NUM_PLANES];
 	struct drm_gem_object *obj;
 	unsigned int height, size;
 	unsigned char i, num_planes;
 	int ret = 0;
 
-	info = drm_get_format_info(dev, mode_cmd);
+	/* The core resolves info from the standard format table; the VS
+	 * driver additionally supports a custom 10-bit modifier, so re-resolve
+	 * through vs_get_format_info which falls back to the standard table. */
+	if (!info)
+		info = vs_get_format_info(mode_cmd->pixel_format,
+					  mode_cmd->modifier[0]);
 	if (!info)
 		return ERR_PTR(-EINVAL);
 
@@ -104,7 +122,7 @@ static struct drm_framebuffer *vs_fb_create(struct drm_device *dev,
 		objs[i] = to_vs_gem_object(obj);
 	}
 
-	fb = vs_fb_alloc(dev, mode_cmd, objs, i);
+	fb = vs_fb_alloc(dev, mode_cmd, objs, i, info);
 	if (IS_ERR(fb)) {
 		ret = PTR_ERR(fb);
 		goto err;
@@ -154,20 +172,19 @@ vs_lookup_format_info(const struct drm_format_info formats[],
 }
 
 static const struct drm_format_info *
-vs_get_format_info(const struct drm_mode_fb_cmd2 *cmd)
+vs_get_format_info(u32 format, u64 modifier)
 {
-	if (fourcc_mod_vs_get_type(cmd->modifier[0]) ==
+	if (fourcc_mod_vs_get_type(modifier) ==
 		DRM_FORMAT_MOD_VS_TYPE_CUSTOM_10BIT)
 		return vs_lookup_format_info(vs_formats, ARRAY_SIZE(vs_formats),
-									 cmd->pixel_format);
+									 format);
 	else
-		return NULL;
+		return drm_format_info(format);
 }
 
 static const struct drm_mode_config_funcs vs_mode_config_funcs = {
 	.fb_create			 = vs_fb_create,
 	.get_format_info	 = vs_get_format_info,
-	.output_poll_changed = drm_fb_helper_output_poll_changed,
 	.atomic_check		 = drm_atomic_helper_check,
 	.atomic_commit		 = drm_atomic_helper_commit,
 };

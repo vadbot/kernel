@@ -71,7 +71,7 @@ __csi_get_format(struct stf_csi_dev *csi_dev,
 		enum v4l2_subdev_format_whence which)
 {
 	if (which == V4L2_SUBDEV_FORMAT_TRY)
-		return v4l2_subdev_get_try_format(&csi_dev->subdev, state, pad);
+		return v4l2_subdev_state_get_format(state, pad);
 
 	return &csi_dev->fmt[pad];
 }

@@ -71,8 +71,7 @@ __csiphy_get_format(struct stf_csiphy_dev *csiphy_dev,
 		enum v4l2_subdev_format_whence which)
 {
 	if (which == V4L2_SUBDEV_FORMAT_TRY)
-		return v4l2_subdev_get_try_format(
-				&csiphy_dev->subdev,
+		return v4l2_subdev_state_get_format(
 				state,
 				pad);
 

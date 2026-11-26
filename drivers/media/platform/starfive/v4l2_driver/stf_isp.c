@@ -1187,7 +1187,7 @@ __isp_get_format(struct stf_isp_dev *isp_dev,
 {
 
 	if (which == V4L2_SUBDEV_FORMAT_TRY)
-		return v4l2_subdev_get_try_format(&isp_dev->subdev, state, pad);
+		return v4l2_subdev_state_get_format(state, pad);
 
 	return &isp_dev->fmt[pad];
 }
@@ -1551,7 +1551,7 @@ __isp_get_compose(struct stf_isp_dev *isp_dev,
 		  enum v4l2_subdev_format_whence which)
 {
 	if (which == V4L2_SUBDEV_FORMAT_TRY)
-		return v4l2_subdev_get_try_compose(&isp_dev->subdev, state,
+		return v4l2_subdev_state_get_compose(state,
 						   STF_ISP_PAD_SINK);
 
 
@@ -1564,7 +1564,7 @@ __isp_get_crop(struct stf_isp_dev *isp_dev,
 		enum v4l2_subdev_format_whence which)
 {
 	if (which == V4L2_SUBDEV_FORMAT_TRY)
-		return v4l2_subdev_get_try_crop(&isp_dev->subdev, state,
+		return v4l2_subdev_state_get_crop(state,
 						STF_ISP_PAD_SINK);
 
 	return &isp_dev->rect[ISP_CROP].rect;
@@ -1578,7 +1578,7 @@ __isp_get_scale(struct stf_isp_dev *isp_dev,
 	int pad;
 
 	if (sel->which == V4L2_SUBDEV_FORMAT_TRY)
-		return v4l2_subdev_get_try_compose(&isp_dev->subdev, state,
+		return v4l2_subdev_state_get_compose(state,
 						STF_ISP_PAD_SINK);
 	if (sel->pad != STF_ISP_PAD_SRC_SS0 && sel->pad != STF_ISP_PAD_SRC_SS1)
 		return NULL;
@@ -1593,7 +1593,7 @@ __isp_get_itiws(struct stf_isp_dev *isp_dev,
 		enum v4l2_subdev_format_whence which)
 {
 	if (which == V4L2_SUBDEV_FORMAT_TRY)
-		return v4l2_subdev_get_try_crop(&isp_dev->subdev, state, STF_ISP_PAD_SINK);
+		return v4l2_subdev_state_get_crop(state, STF_ISP_PAD_SINK);
 
 	return &isp_dev->rect[ISP_ITIWS].rect;
 }

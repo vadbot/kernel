@@ -64,8 +64,7 @@ __dvp_get_format(struct stf_dvp_dev *dvp_dev,
 {
 
 	if (which == V4L2_SUBDEV_FORMAT_TRY)
-		return v4l2_subdev_get_try_format(
-			&dvp_dev->subdev, state, pad);
+		return v4l2_subdev_state_get_format(state, pad);
 	return &dvp_dev->fmt[pad];
 }
 

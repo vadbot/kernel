@@ -331,8 +331,9 @@ static unsigned int get_frame_skip(struct vin_line *line)
 		struct v4l2_subdev *subdev =
 					media_entity_to_v4l2_subdev(sensor);
 
-		if (subdev->ops->video->g_frame_interval) {
-			if (!subdev->ops->video->g_frame_interval(subdev, &fi))
+		if (subdev->ops->pad && subdev->ops->pad->get_frame_interval) {
+			if (!v4l2_subdev_call_state_active(subdev, pad,
+							   get_frame_interval, &fi))
 				fps = fi.interval.denominator;
 
 			if (fps > 0 && fps <= 90)
@@ -685,7 +686,7 @@ __vin_get_format(struct vin_line *line,
 		enum v4l2_subdev_format_whence which)
 {
 	if (which == V4L2_SUBDEV_FORMAT_TRY)
-		return v4l2_subdev_get_try_format(&line->subdev, state, pad);
+		return v4l2_subdev_state_get_format(state, pad);
 	return &line->fmt[pad];
 }
 

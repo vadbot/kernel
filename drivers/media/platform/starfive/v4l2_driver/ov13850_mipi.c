@@ -1170,7 +1170,7 @@ static int ov13850_get_fmt(struct v4l2_subdev *sd,
 	mutex_lock(&sensor->lock);
 
 	if (format->which == V4L2_SUBDEV_FORMAT_TRY)
-		fmt = v4l2_subdev_get_try_format(&sensor->sd, state,
+		fmt = v4l2_subdev_state_get_format(state,
 						format->pad);
 	else
 		fmt = &sensor->fmt;
@@ -1240,7 +1240,7 @@ static int ov13850_set_fmt(struct v4l2_subdev *sd,
 		goto out;
 
 	if (format->which == V4L2_SUBDEV_FORMAT_TRY)
-		fmt = v4l2_subdev_get_try_format(sd, state, 0);
+		fmt = v4l2_subdev_state_get_format(state, 0);
 	else
 		fmt = &sensor->fmt;
 
@@ -1564,7 +1564,8 @@ static int ov13850_enum_frame_interval(
 }
 
 static int ov13850_g_frame_interval(struct v4l2_subdev *sd,
-				struct v4l2_subdev_frame_interval *fi)
+				   struct v4l2_subdev_state *state,
+				   struct v4l2_subdev_frame_interval *fi)
 {
 	struct ov13850_dev *sensor = to_ov13850_dev(sd);
 
@@ -1576,7 +1577,8 @@ static int ov13850_g_frame_interval(struct v4l2_subdev *sd,
 }
 
 static int ov13850_s_frame_interval(struct v4l2_subdev *sd,
-				struct v4l2_subdev_frame_interval *fi)
+				   struct v4l2_subdev_state *state,
+				   struct v4l2_subdev_frame_interval *fi)
 {
 	struct ov13850_dev *sensor = to_ov13850_dev(sd);
 	const struct ov13850_mode_info *mode;
@@ -1681,8 +1683,6 @@ static const struct v4l2_subdev_core_ops ov13850_core_ops = {
 };
 
 static const struct v4l2_subdev_video_ops ov13850_video_ops = {
-	.g_frame_interval = ov13850_g_frame_interval,
-	.s_frame_interval = ov13850_s_frame_interval,
 	.s_stream = ov13850_s_stream,
 };
 
@@ -1692,6 +1692,8 @@ static const struct v4l2_subdev_pad_ops ov13850_pad_ops = {
 	.set_fmt = ov13850_set_fmt,
 	.enum_frame_size = ov13850_enum_frame_size,
 	.enum_frame_interval = ov13850_enum_frame_interval,
+	.get_frame_interval = ov13850_g_frame_interval,
+	.set_frame_interval = ov13850_s_frame_interval,
 };
 
 static const struct v4l2_subdev_ops ov13850_subdev_ops = {
@@ -1880,7 +1882,7 @@ entity_cleanup:
 	return ret;
 }
 
-static int ov13850_remove(struct i2c_client *client)
+static void ov13850_remove(struct i2c_client *client)
 {
 	struct v4l2_subdev *sd = i2c_get_clientdata(client);
 	struct ov13850_dev *sensor = to_ov13850_dev(sd);
@@ -1889,8 +1891,6 @@ static int ov13850_remove(struct i2c_client *client)
 	media_entity_cleanup(&sensor->sd.entity);
 	v4l2_ctrl_handler_free(&sensor->ctrls.handler);
 	mutex_destroy(&sensor->lock);
-
-	return 0;
 }
 
 static const struct i2c_device_id ov13850_id[] = {
@@ -1911,7 +1911,7 @@ static struct i2c_driver ov13850_i2c_driver = {
 		.of_match_table = ov13850_dt_ids,
 	},
 	.id_table = ov13850_id,
-	.probe_new = ov13850_probe,
+	.probe = ov13850_probe,
 	.remove   = ov13850_remove,
 };
 

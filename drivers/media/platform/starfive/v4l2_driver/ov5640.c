@@ -2226,7 +2226,7 @@ static int ov5640_get_fmt(struct v4l2_subdev *sd,
 	mutex_lock(&sensor->lock);
 
 	if (format->which == V4L2_SUBDEV_FORMAT_TRY)
-		fmt = v4l2_subdev_get_try_format(&sensor->sd, state,
+		fmt = v4l2_subdev_state_get_format(state,
 						 format->pad);
 	else
 		fmt = &sensor->fmt;
@@ -2296,7 +2296,7 @@ static int ov5640_set_fmt(struct v4l2_subdev *sd,
 		goto out;
 
 	if (format->which == V4L2_SUBDEV_FORMAT_TRY)
-		fmt = v4l2_subdev_get_try_format(sd, state, 0);
+		fmt = v4l2_subdev_state_get_format(state, 0);
 	else
 		fmt = &sensor->fmt;
 
@@ -2858,6 +2858,7 @@ static int ov5640_enum_frame_interval(
 }
 
 static int ov5640_g_frame_interval(struct v4l2_subdev *sd,
+				   struct v4l2_subdev_state *state,
 				   struct v4l2_subdev_frame_interval *fi)
 {
 	struct ov5640_dev *sensor = to_ov5640_dev(sd);
@@ -2870,6 +2871,7 @@ static int ov5640_g_frame_interval(struct v4l2_subdev *sd,
 }
 
 static int ov5640_s_frame_interval(struct v4l2_subdev *sd,
+				   struct v4l2_subdev_state *state,
 				   struct v4l2_subdev_frame_interval *fi)
 {
 	struct ov5640_dev *sensor = to_ov5640_dev(sd);
@@ -2981,8 +2983,6 @@ static const struct v4l2_subdev_core_ops ov5640_core_ops = {
 };
 
 static const struct v4l2_subdev_video_ops ov5640_video_ops = {
-	.g_frame_interval = ov5640_g_frame_interval,
-	.s_frame_interval = ov5640_s_frame_interval,
 	.s_stream = ov5640_s_stream,
 };
 
@@ -2992,6 +2992,8 @@ static const struct v4l2_subdev_pad_ops ov5640_pad_ops = {
 	.set_fmt = ov5640_set_fmt,
 	.enum_frame_size = ov5640_enum_frame_size,
 	.enum_frame_interval = ov5640_enum_frame_interval,
+	.get_frame_interval = ov5640_g_frame_interval,
+	.set_frame_interval = ov5640_s_frame_interval,
 };
 
 static const struct v4l2_subdev_sensor_ops ov5640_sensor_ops = {
@@ -3186,7 +3188,7 @@ entity_cleanup:
 	return ret;
 }
 
-static int ov5640_remove(struct i2c_client *client)
+static void ov5640_remove(struct i2c_client *client)
 {
 	struct v4l2_subdev *sd = i2c_get_clientdata(client);
 	struct ov5640_dev *sensor = to_ov5640_dev(sd);
@@ -3195,8 +3197,6 @@ static int ov5640_remove(struct i2c_client *client)
 	media_entity_cleanup(&sensor->sd.entity);
 	v4l2_ctrl_handler_free(&sensor->ctrls.handler);
 	mutex_destroy(&sensor->lock);
-
-	return 0;
 }
 
 static const struct i2c_device_id ov5640_id[] = {
@@ -3217,7 +3217,7 @@ static struct i2c_driver ov5640_i2c_driver = {
 		.of_match_table	= ov5640_dt_ids,
 	},
 	.id_table = ov5640_id,
-	.probe_new = ov5640_probe,
+	.probe = ov5640_probe,
 	.remove   = ov5640_remove,
 };
 

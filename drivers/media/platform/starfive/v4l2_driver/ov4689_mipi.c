@@ -2166,7 +2166,7 @@ static int ov4689_get_fmt(struct v4l2_subdev *sd,
 	mutex_lock(&sensor->lock);
 
 	if (format->which == V4L2_SUBDEV_FORMAT_TRY)
-		fmt = v4l2_subdev_get_try_format(&sensor->sd, state,
+		fmt = v4l2_subdev_state_get_format(state,
 						format->pad);
 	else
 		fmt = &sensor->fmt;
@@ -2225,7 +2225,7 @@ static int ov4689_set_fmt(struct v4l2_subdev *sd,
 		goto out;
 
 	if (format->which == V4L2_SUBDEV_FORMAT_TRY)
-		fmt = v4l2_subdev_get_try_format(sd, state, 0);
+		fmt = v4l2_subdev_state_get_format(state, 0);
 	else
 		fmt = &sensor->fmt;
 
@@ -2601,7 +2601,8 @@ static int ov4689_enum_frame_interval(
 }
 
 static int ov4689_g_frame_interval(struct v4l2_subdev *sd,
-				struct v4l2_subdev_frame_interval *fi)
+				   struct v4l2_subdev_state *state,
+				   struct v4l2_subdev_frame_interval *fi)
 {
 	struct ov4689_dev *sensor = to_ov4689_dev(sd);
 
@@ -2613,7 +2614,8 @@ static int ov4689_g_frame_interval(struct v4l2_subdev *sd,
 }
 
 static int ov4689_s_frame_interval(struct v4l2_subdev *sd,
-				struct v4l2_subdev_frame_interval *fi)
+				   struct v4l2_subdev_state *state,
+				   struct v4l2_subdev_frame_interval *fi)
 {
 	struct ov4689_dev *sensor = to_ov4689_dev(sd);
 	const struct ov4689_mode_info *mode;
@@ -2728,8 +2730,6 @@ static const struct v4l2_subdev_core_ops ov4689_core_ops = {
 };
 
 static const struct v4l2_subdev_video_ops ov4689_video_ops = {
-	.g_frame_interval = ov4689_g_frame_interval,
-	.s_frame_interval = ov4689_s_frame_interval,
 	.s_stream = ov4689_s_stream,
 };
 
@@ -2739,6 +2739,8 @@ static const struct v4l2_subdev_pad_ops ov4689_pad_ops = {
 	.set_fmt = ov4689_set_fmt,
 	.enum_frame_size = ov4689_enum_frame_size,
 	.enum_frame_interval = ov4689_enum_frame_interval,
+	.get_frame_interval = ov4689_g_frame_interval,
+	.set_frame_interval = ov4689_s_frame_interval,
 };
 
 static const struct v4l2_subdev_ops ov4689_subdev_ops = {

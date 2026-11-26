@@ -49,7 +49,7 @@
 
 	backlight: backlight {
 		compatible = "pwm-backlight";
-		pwms = <&pwm 0 50000 PWM_POLARITY_INVERTED>;
+		pwms = <&pwm0 0 50000 PWM_POLARITY_INVERTED>;
 		brightness-levels = <10 9 8 7 6 5 4 3 2 1 0>;
 		default-brightness-level = <6>;
 		status = "okay";
@@ -1109,7 +1109,7 @@
 	status = "okay";
 };
 
-&pwm {
+&pwm0 {
 	pinctrl-names = "default";
 	pinctrl-0 = <&pwm_pins>;
 	status = "okay";

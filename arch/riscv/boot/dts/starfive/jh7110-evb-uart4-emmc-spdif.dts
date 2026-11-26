@@ -67,7 +67,7 @@
 	status = "okay";
 };
 
-&pwm {
+&pwm0 {
 	pinctrl-names = "default";
 	pinctrl-0 = <&pwm_ch6to7_pins>;
 	status = "okay";

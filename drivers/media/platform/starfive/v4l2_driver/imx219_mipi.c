@@ -26,7 +26,7 @@
 #include <media/v4l2-event.h>
 #include <media/v4l2-fwnode.h>
 #include <media/v4l2-mediabus.h>
-#include <asm/unaligned.h>
+#include <linux/unaligned.h>
 
 #define IMX219_REG_VALUE_08BIT		1
 #define IMX219_REG_VALUE_16BIT		2
@@ -624,7 +624,7 @@ static int imx219_open(struct v4l2_subdev *sd, struct v4l2_subdev_fh *fh)
 {
 	struct imx219 *imx219 = to_imx219(sd);
 	struct v4l2_mbus_framefmt *try_fmt =
-		v4l2_subdev_get_try_format(sd, fh->state, 0);
+		v4l2_subdev_state_get_format(fh->state, 0);
 	struct v4l2_rect *try_crop;
 
 	mutex_lock(&imx219->mutex);
@@ -636,7 +636,7 @@ static int imx219_open(struct v4l2_subdev *sd, struct v4l2_subdev_fh *fh)
 	try_fmt->field = V4L2_FIELD_NONE;
 
 	/* Initialize try_crop rectangle. */
-	try_crop = v4l2_subdev_get_try_crop(sd, fh->state, 0);
+	try_crop = v4l2_subdev_state_get_crop(fh->state, 0);
 	try_crop->top = IMX219_PIXEL_ARRAY_TOP;
 	try_crop->left = IMX219_PIXEL_ARRAY_LEFT;
 	try_crop->width = IMX219_PIXEL_ARRAY_WIDTH;
@@ -824,6 +824,7 @@ out:
 }
 
 static int imx219_g_frame_interval(struct v4l2_subdev *sd,
+				   struct v4l2_subdev_state *state,
 				   struct v4l2_subdev_frame_interval *fi)
 {
 	struct imx219 *imx219 = to_imx219(sd);
@@ -836,6 +837,7 @@ static int imx219_g_frame_interval(struct v4l2_subdev *sd,
 }
 
 static int imx219_s_frame_interval(struct v4l2_subdev *sd,
+				   struct v4l2_subdev_state *state,
 				   struct v4l2_subdev_frame_interval *fi)
 {
 	struct imx219 *imx219 = to_imx219(sd);
@@ -891,7 +893,7 @@ static int __imx219_get_pad_format(struct imx219 *imx219,
 {
 	if (fmt->which == V4L2_SUBDEV_FORMAT_TRY) {
 		struct v4l2_mbus_framefmt *try_fmt =
-			v4l2_subdev_get_try_format(&imx219->sd, state, fmt->pad);
+			v4l2_subdev_state_get_format(state, fmt->pad);
 		/* update the code which could change due to vflip or hflip: */
 		try_fmt->code = imx219_get_format_code(imx219, try_fmt->code);
 		fmt->format = *try_fmt;
@@ -942,7 +944,7 @@ static int imx219_set_pad_format(struct v4l2_subdev *sd,
 			width, height, fmt->format.width, fmt->format.height);
 	imx219_update_pad_format(imx219, mode, fmt);
 	if (fmt->which == V4L2_SUBDEV_FORMAT_TRY) {
-		framefmt = v4l2_subdev_get_try_format(sd, state, fmt->pad);
+		framefmt = v4l2_subdev_state_get_format(state, fmt->pad);
 		*framefmt = fmt->format;
 	} else if (imx219->mode != mode ||
 		   imx219->fmt.code != fmt->format.code) {
@@ -1000,7 +1002,7 @@ __imx219_get_pad_crop(struct imx219 *imx219, struct v4l2_subdev_state *state,
 {
 	switch (which) {
 	case V4L2_SUBDEV_FORMAT_TRY:
-		return v4l2_subdev_get_try_crop(&imx219->sd, state, pad);
+		return v4l2_subdev_state_get_crop(state, pad);
 	case V4L2_SUBDEV_FORMAT_ACTIVE:
 		return &imx219->mode->crop;
 	}
@@ -1233,8 +1235,6 @@ static const struct v4l2_subdev_core_ops imx219_core_ops = {
 };
 
 static const struct v4l2_subdev_video_ops imx219_video_ops = {
-	.g_frame_interval = imx219_g_frame_interval,
-	.s_frame_interval = imx219_s_frame_interval,
 	.s_stream = imx219_set_stream,
 };
 
@@ -1245,6 +1245,8 @@ static const struct v4l2_subdev_pad_ops imx219_pad_ops = {
 	.get_selection = imx219_get_selection,
 	.enum_frame_size = imx219_enum_frame_size,
 	.enum_frame_interval = imx219_enum_frame_interval,
+	.get_frame_interval = imx219_g_frame_interval,
+	.set_frame_interval = imx219_s_frame_interval,
 };
 
 static const struct v4l2_subdev_ops imx219_subdev_ops = {

@@ -597,7 +597,7 @@ static int stfcamss_register_mediadevice_subdevnodes(
 
 		ret = media_create_pad_link(sensor, i,
 			input, STF_PAD_SINK,
-			NULL);
+			0);
 		if (ret < 0) {
 			st_err(ST_CAMSS,
 				"Failed to link %s->%s entities: %d\n",
@@ -1162,7 +1162,7 @@ err_cam:
 	return ret;
 }
 
-static int stfcamss_remove(struct platform_device *pdev)
+static void stfcamss_remove(struct platform_device *pdev)
 {
 	struct stfcamss *stfcamss = platform_get_drvdata(pdev);
 
@@ -1180,8 +1180,6 @@ static int stfcamss_remove(struct platform_device *pdev)
 	pm_runtime_disable(&pdev->dev);
 
 	kfree(stfcamss);
-
-	return 0;
 }
 
 static const struct of_device_id stfcamss_of_match[] = {

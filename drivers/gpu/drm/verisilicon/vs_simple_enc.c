@@ -5,6 +5,7 @@
 #include <linux/version.h>
 #include <linux/component.h>
 #include <linux/of_device.h>
+#include <linux/platform_device.h>
 #if KERNEL_VERSION(5, 5, 0) <= LINUX_VERSION_CODE
 #include <linux/module.h>
 
@@ -117,7 +118,7 @@ err:
 #define U0_DISPLAY_PANEL_MUX_PANEL_SEL_MASK					0x100000U
 
 void encoder_atomic_enable(struct drm_encoder *encoder,
-						struct drm_atomic_state *state)
+						struct drm_atomic_commit *state)
 {
 	return;
 }
@@ -288,15 +289,13 @@ static int encoder_probe(struct platform_device *pdev)
 	return component_add(dev, &encoder_component_ops);
 }
 
-static int encoder_remove(struct platform_device *pdev)
+static void encoder_remove(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
 
 	component_del(dev, &encoder_component_ops);
 
 	dev_set_drvdata(dev, NULL);
-
-	return 0;
 }
 
 struct platform_driver simple_encoder_driver = {

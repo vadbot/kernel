@@ -13,12 +13,13 @@
 #include <drm/drm_crtc.h>
 #include <drm/drm_crtc_helper.h>
 #include <drm/drm_probe_helper.h>
-#include <drm/drm_fbdev_generic.h>
+#include <drm/clients/drm_client_setup.h>
 #include <drm/drm_fb_helper.h>
 #include <drm/drm_modeset_helper.h>
 #if KERNEL_VERSION(5, 5, 0) <= LINUX_VERSION_CODE
 #include <drm/drm_drv.h>
 #include <drm/drm_file.h>
+#include <drm/drm_print.h>
 #include <drm/drm_prime.h>
 #include <drm/drm_vblank.h>
 #include <drm/drm_ioctl.h>
@@ -26,7 +27,7 @@
 #include <drm/drm_debugfs.h>
 #endif
 #include <linux/of_reserved_mem.h>
-#include <drm/drm_aperture.h>
+#include <linux/aperture.h>
 
 #ifdef CONFIG_SOC_STARFIVE_EVB_VOUT
 #include <drm/drm_gem_atomic_helper.h>
@@ -151,7 +152,6 @@ static struct drm_driver vs_drm_driver = {
 	.driver_features	= DRIVER_MODESET | DRIVER_ATOMIC | DRIVER_GEM,
 
 #ifdef CONFIG_SOC_STARFIVE_VF2_VOUT
-	.lastclose		= drm_fb_helper_lastclose,
 	.gem_prime_import	= vs_gem_prime_import,
 	.gem_prime_import_sg_table = vs_gem_prime_import_sg_table,
 	.dumb_create		= vs_gem_dumb_create,
@@ -169,7 +169,6 @@ static struct drm_driver vs_drm_driver = {
 #endif
 	.name			= DRV_NAME,
 	.desc			= DRV_DESC,
-	.date			= DRV_DATE,
 	.major			= DRV_MAJOR,
 	.minor			= DRV_MINOR,
 };
@@ -234,7 +233,7 @@ static int vs_drm_bind(struct device *dev)
 #endif
 
 	/* Remove existing drivers that may own the framebuffer memory. */
-	ret = drm_aperture_remove_framebuffers(&vs_drm_driver);
+	ret = aperture_remove_all_conflicting_devices(DRV_NAME);
 	if (ret) {
 		DRM_DEV_ERROR(dev,
 				  "Failed to remove existing framebuffers - %d.\n",
@@ -275,15 +274,13 @@ static int vs_drm_bind(struct device *dev)
 
 	drm_mode_config_reset(drm_dev);
 
-	drm_dev->irq_enabled = true;
-
 	drm_kms_helper_poll_init(drm_dev);
 
 	ret = drm_dev_register(drm_dev, 0);
 	if (ret)
 		goto err_helper;
 
-	drm_fbdev_generic_setup(drm_dev, 32);
+	drm_client_setup(drm_dev, NULL);
 
 	return 0;
 
@@ -441,10 +438,9 @@ static int vs_drm_platform_probe(struct platform_device *pdev)
 	return component_master_add_with_match(dev, &vs_drm_ops, match);
 }
 
-static int vs_drm_platform_remove(struct platform_device *pdev)
+static void vs_drm_platform_remove(struct platform_device *pdev)
 {
 	component_master_del(&pdev->dev, &vs_drm_ops);
-	return 0;
 }
 
 #ifdef CONFIG_PM_SLEEP

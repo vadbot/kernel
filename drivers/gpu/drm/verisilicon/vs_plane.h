@@ -19,11 +19,11 @@ struct vs_plane;
 
 struct vs_plane_funcs {
 	void (*update)(struct device *dev, struct vs_plane *plane, struct drm_plane *drm_plane,
-					struct drm_atomic_state *state);
+					struct drm_atomic_commit *state);
 	void (*disable)(struct device *dev, struct vs_plane *plane,
 					struct drm_plane_state *old_state);
 	int (*check)(struct device *dev, struct drm_plane *plane,
-				 struct drm_atomic_state *state);
+				 struct drm_atomic_commit *state);
 };
 
 struct vs_plane_status {

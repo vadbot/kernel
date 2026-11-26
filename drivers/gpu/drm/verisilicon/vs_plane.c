@@ -247,7 +247,7 @@ static unsigned char vs_get_plane_number(struct drm_framebuffer *fb)
 
 
 static int vs_plane_atomic_check(struct drm_plane *plane,
-			   struct drm_atomic_state *state)
+			   struct drm_atomic_commit *state)
 {
 	struct drm_plane_state *new_plane_state = drm_atomic_get_new_plane_state(state,
 										 plane);
@@ -264,7 +264,7 @@ static int vs_plane_atomic_check(struct drm_plane *plane,
 }
 
 static void vs_plane_atomic_update(struct drm_plane *plane,
-		struct drm_atomic_state *state)
+		struct drm_atomic_commit *state)
 {
 	struct drm_plane_state *new_state = drm_atomic_get_new_plane_state(state,
 									   plane);
@@ -305,7 +305,7 @@ static void vs_plane_atomic_update(struct drm_plane *plane,
 }
 
 static void vs_plane_atomic_disable(struct drm_plane *plane,
-					 struct drm_atomic_state *state)
+					 struct drm_atomic_commit *state)
 {
 	struct drm_plane_state *old_state = drm_atomic_get_old_plane_state(state,
 										   plane);
@@ -316,7 +316,7 @@ static void vs_plane_atomic_disable(struct drm_plane *plane,
 }
 
 static void vs_cursor_plane_atomic_update(struct drm_plane *plane,
-					   struct drm_atomic_state *state)
+					   struct drm_atomic_commit *state)
 {
 	 struct drm_plane_state *new_state = drm_atomic_get_new_plane_state(state,
 										plane);
@@ -355,7 +355,7 @@ static void vs_cursor_plane_atomic_update(struct drm_plane *plane,
 }
 
 static void vs_cursor_plane_atomic_disable(struct drm_plane *plane,
-						struct drm_atomic_state *state)
+						struct drm_atomic_commit *state)
 {
 	 struct drm_plane_state *old_state = drm_atomic_get_old_plane_state(state,
 										plane);
@@ -368,7 +368,7 @@ static void vs_cursor_plane_atomic_disable(struct drm_plane *plane,
 
 
 static int vs_cursor_plane_atomic_check(struct drm_plane *plane,
-					struct drm_atomic_state *state)
+					struct drm_atomic_commit *state)
 {
 	struct drm_plane_state *new_plane_state = drm_atomic_get_new_plane_state(state,
 									  plane);

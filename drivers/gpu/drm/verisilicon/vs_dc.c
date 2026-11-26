@@ -12,6 +12,7 @@
 #include <drm/drm_framebuffer.h>
 #include <drm/drm_atomic.h>
 #include <drm/drm_atomic_helper.h>
+#include <drm/drm_print.h>
 #include <drm/vs_drm.h>
 #include <linux/reset.h>
 #include <linux/pm_runtime.h>
@@ -1115,7 +1116,7 @@ static void update_color_mgmt(struct vs_dc *dc, u8 id,
 }
 
 static void update_plane(struct vs_dc *dc, struct vs_plane *plane, struct drm_plane *drm_plane,
-						struct drm_atomic_state *drm_state)
+						struct drm_atomic_commit *drm_state)
 {
 	struct dc_hw_fb fb = {0};
 	struct dc_hw_scale scale;
@@ -1160,7 +1161,7 @@ static void update_plane(struct vs_dc *dc, struct vs_plane *plane, struct drm_pl
 }
 
 static void update_qos(struct vs_dc *dc, struct vs_plane *plane, struct drm_plane *drm_plane,
-						struct drm_atomic_state *drm_state)
+						struct drm_atomic_commit *drm_state)
 {
 	//struct drm_plane_state *state = plane->base.state;
 	struct drm_plane_state *state = drm_atomic_get_new_plane_state(drm_state,
@@ -1203,7 +1204,7 @@ static void update_cursor_size(struct drm_plane_state *state, struct dc_hw_curso
 }
 
 static void vs_dc_update_plane(struct device *dev, struct vs_plane *plane, struct drm_plane *drm_plane,
-								struct drm_atomic_state *drm_state)
+								struct drm_atomic_commit *drm_state)
 {
 	struct vs_dc *dc = dev_get_drvdata(dev);
 
@@ -1239,7 +1240,7 @@ static bool vs_dc_mod_supported(const struct vs_plane_info *plane_info,
 }
 
 static int vs_dc_check_plane(struct device *dev, struct drm_plane *plane,
-				  struct drm_atomic_state *state)
+				  struct drm_atomic_commit *state)
 {
 	struct drm_plane_state *new_plane_state = drm_atomic_get_new_plane_state(state,
 											 plane);
@@ -1267,8 +1268,8 @@ static int vs_dc_check_plane(struct device *dev, struct drm_plane *plane,
 		return -EINVAL;
 	}
 
-	crtc_state = drm_atomic_get_existing_crtc_state(state, crtc);
-	if (IS_ERR(crtc_state))
+	crtc_state = drm_atomic_get_new_crtc_state(state, crtc);
+	if (!crtc_state)
 		return -EINVAL;
 
 	return drm_atomic_helper_check_plane_state(new_plane_state, crtc_state,
@@ -1279,7 +1280,7 @@ static int vs_dc_check_plane(struct device *dev, struct drm_plane *plane,
 
 static void update_cursor_plane(struct vs_dc *dc, struct vs_plane *plane,
 			  struct drm_plane *drm_plane,
-			  struct drm_atomic_state *drm_state)
+			  struct drm_atomic_commit *drm_state)
 {
   struct drm_plane_state *state = drm_atomic_get_new_plane_state(drm_state,
 									 drm_plane);
@@ -1316,7 +1317,7 @@ static void update_cursor_plane(struct vs_dc *dc, struct vs_plane *plane,
 
 void vs_dc_update_cursor_plane(struct vs_dc *dc, struct vs_plane *plane,
 				 struct drm_plane *drm_plane,
-				 struct drm_atomic_state *drm_state)
+				 struct drm_atomic_commit *drm_state)
 {
 	update_cursor_plane(dc, plane, drm_plane, drm_state);
 }
@@ -1332,7 +1333,7 @@ void vs_dc_disable_cursor_plane(struct vs_dc *dc, struct vs_plane *plane,
 }
 
 int vs_dc_check_cursor_plane(struct vs_dc *dc, struct drm_plane *plane,
-				  struct drm_atomic_state *state)
+				  struct drm_atomic_commit *state)
 {
 	 struct drm_plane_state *new_plane_state = drm_atomic_get_new_plane_state(state,
 										plane);
@@ -1350,8 +1351,8 @@ int vs_dc_check_cursor_plane(struct vs_dc *dc, struct drm_plane *plane,
 		 fb->height > plane_info->max_height)
 		 drm_err_once(plane->dev, "buffer size may not support on plane%d.\n", vs_plane->id);
 
-	 crtc_state = drm_atomic_get_existing_crtc_state(state, crtc);
-	 if (IS_ERR(crtc_state))
+	 crtc_state = drm_atomic_get_new_crtc_state(state, crtc);
+	 if (!crtc_state)
 		 return -EINVAL;
 
 	 return drm_atomic_helper_check_plane_state(new_plane_state, crtc_state,
@@ -1613,15 +1614,13 @@ static int dc_probe(struct platform_device *pdev)
 	return component_add(dev, &dc_component_ops);
 }
 
-static int dc_remove(struct platform_device *pdev)
+static void dc_remove(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
 
 	component_del(dev, &dc_component_ops);
 
 	dev_set_drvdata(dev, NULL);
-
-	return 0;
 }
 
 struct platform_driver dc_platform_driver = {

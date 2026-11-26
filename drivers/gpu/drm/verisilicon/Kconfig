@@ -5,6 +5,11 @@ config DRM_VERISILICON
 	depends on DRM
 	select DRM_KMS_HELPER
 	select DRM_GEM_DMA_HELPER
+	# NOTE(Port): vs_drm_bind() uses drm_client_setup() (default clients),
+	# which lives in the (tristate) client lib. Select DRM_CLIENT_SELECTION
+	# so a built-in vs_drm forces the client lib built-in (a defconfig
+	# =y cannot override the =m selection from modular DRM drivers).
+	select DRM_CLIENT_SELECTION
 	select CMA
 	select DMA_CMA
 	select SOC_STARFIVE_VF2_VOUT

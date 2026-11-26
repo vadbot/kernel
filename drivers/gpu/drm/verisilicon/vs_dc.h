@@ -83,11 +83,11 @@ extern struct platform_driver dc_platform_driver;
 
 void vs_dc_update_cursor_plane(struct vs_dc *dc, struct vs_plane *plane,
 			       struct drm_plane *drm_plane,
-			       struct drm_atomic_state *drm_state);
+			       struct drm_atomic_commit *drm_state);
 void vs_dc_disable_cursor_plane(struct vs_dc *dc, struct vs_plane *plane,
 				struct drm_plane_state *old_state);
 int vs_dc_check_cursor_plane(struct vs_dc *dc, struct drm_plane *plane,
-			     struct drm_atomic_state *state);
+			     struct drm_atomic_commit *state);
 
 
 #endif /* __VS_DC_H__ */

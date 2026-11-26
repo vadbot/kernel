@@ -34,7 +34,6 @@
 #define REG_OCPWM_CAPTE   BIT(8)
 
 struct ocores_pwm_device {
-	struct pwm_chip chip;
 	struct clk *clk;
 	struct reset_control *rst;
 	const struct ocores_pwm_data *data;
@@ -68,7 +67,7 @@ static inline void ocores_writel(struct ocores_pwm_device *ddata,
 
 static inline struct ocores_pwm_device *chip_to_ocores(struct pwm_chip *chip)
 {
-	return container_of(chip, struct ocores_pwm_device, chip);
+	return pwmchip_get_drvdata(chip);
 }
 
 static void __iomem *starfive_jh71x0_get_ch_base(void __iomem *base,
@@ -172,16 +171,13 @@ static int ocores_pwm_probe(struct platform_device *pdev)
 	if (!id)
 		return -EINVAL;
 
-	ddata = devm_kzalloc(dev, sizeof(*ddata), GFP_KERNEL);
-	if (!ddata)
-		return -ENOMEM;
+	chip = devm_pwmchip_alloc(dev, 8, sizeof(*ddata));
+	if (IS_ERR(chip))
+		return PTR_ERR(chip);
+	ddata = pwmchip_get_drvdata(chip);
 
 	ddata->data = id->data;
-	chip = &ddata->chip;
-	chip->dev = dev;
 	chip->ops = &ocores_pwm_ops;
-	chip->npwm = 8;
-	chip->of_pwm_n_cells = 3;
 
 	ddata->regs = devm_platform_ioremap_resource(pdev, 0);
 	if (IS_ERR(ddata->regs))

@@ -682,7 +682,7 @@ err_disable_pclk:
 	return ret;
 }
 
-static int sft_rtc_remove(struct platform_device *pdev)
+static void sft_rtc_remove(struct platform_device *pdev)
 {
 	struct sft_rtc *srtc = platform_get_drvdata(pdev);
 
@@ -691,8 +691,6 @@ static int sft_rtc_remove(struct platform_device *pdev)
 
 	clk_disable_unprepare(srtc->pclk);
 	clk_disable_unprepare(srtc->cal_clk);
-
-	return 0;
 }
 
 #ifdef CONFIG_PM_SLEEP

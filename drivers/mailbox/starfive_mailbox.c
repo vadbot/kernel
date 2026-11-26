@@ -21,8 +21,6 @@
 #include <linux/reset.h>
 #include <linux/pm_runtime.h>
 
-#include "mailbox.h"
-
 #define MBOX_CHAN_MAX		4
 
 #define MBOX_BASE(mbox, ch)	((mbox)->base + ((ch) * 0x10))
@@ -283,15 +281,13 @@ static int starfive_mbox_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int starfive_mbox_remove(struct platform_device *pdev)
+static void starfive_mbox_remove(struct platform_device *pdev)
 {
 	struct starfive_mbox *mbox = platform_get_drvdata(pdev);
 
 	mbox_controller_unregister(&mbox->controller);
 	devm_clk_put(mbox->dev, mbox->clk);
 	pm_runtime_disable(mbox->dev);
-
-	return 0;
 }
 
 static int __maybe_unused starfive_mbox_suspend(struct device *dev)

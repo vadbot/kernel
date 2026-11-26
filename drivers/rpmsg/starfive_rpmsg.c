@@ -232,22 +232,20 @@ static void starfive_virtio_del_vqs(struct virtio_device *vdev)
 
 static int starfive_virtio_find_vqs(struct virtio_device *vdev, unsigned int nvqs,
 				 struct virtqueue *vqs[],
-				 vq_callback_t *callbacks[],
-				 const char *const names[],
-				 const bool *ctx,
+				 struct virtqueue_info vqs_info[],
 				 struct irq_affinity *desc)
 {
 	int i, ret, queue_idx = 0;
 	struct starfive_virdev *virdev = vdev_to_virdev(vdev);
 
 	for (i = 0; i < nvqs; ++i) {
-		if (!names[i]) {
+		if (!vqs_info[i].name) {
 			vqs[i] = NULL;
 			continue;
 		}
 
-		vqs[i] = rp_find_vq(vdev, queue_idx++, callbacks[i], names[i],
-				    ctx ? ctx[i] : false);
+		vqs[i] = rp_find_vq(vdev, queue_idx++, vqs_info[i].callback,
+				    vqs_info[i].name, vqs_info[i].ctx);
 		if (IS_ERR(vqs[i])) {
 			ret = PTR_ERR(vqs[i]);
 			goto error;
@@ -291,6 +289,9 @@ static int starfive_virtio_finalize_features(struct virtio_device *vdev)
 
 	return 0;
 }
+
+bool starfive_get_shm_region(struct virtio_device *vdev,
+			     struct virtio_shm_region *region, u8 id);
 
 bool starfive_get_shm_region(struct virtio_device *vdev,
 			     struct virtio_shm_region *region, u8 id)
@@ -461,7 +462,7 @@ err_chl:
 	return ret;
 }
 
-static int starfive_rpmsg_remove(struct platform_device *pdev)
+static void starfive_rpmsg_remove(struct platform_device *pdev)
 {
 	struct starfive_rpmsg_dev *vdev = platform_get_drvdata(pdev);
 	int i;
@@ -474,8 +475,6 @@ static int starfive_rpmsg_remove(struct platform_device *pdev)
 		mbox_free_channel(vdev->tx_ch);
 	if (!IS_ERR(vdev->rx_ch))
 		mbox_free_channel(vdev->rx_ch);
-
-	return 0;
 }
 
 static const struct of_device_id amp_rpmsg_of_match[] = {
@@ -493,4 +492,5 @@ static struct platform_driver starfive_rmpsg_driver = {
 	},
 };
 module_platform_driver(starfive_rmpsg_driver);
+MODULE_DESCRIPTION("StarFive AMP virtio rpmsg driver");
 MODULE_LICENSE("GPL v2");

@@ -14,7 +14,6 @@
 #include <linux/mmc/host.h>
 #include <linux/module.h>
 #include <linux/of_address.h>
-#include <linux/of_gpio.h>
 #include <linux/platform_device.h>
 #include <linux/regmap.h>
 
@@ -98,11 +97,9 @@ out:
 	return ret;
 }
 
-static int dw_mci_starfive_switch_voltage(struct mmc_host *mmc, struct mmc_ios *ios)
+static int dw_mci_starfive_switch_voltage(struct dw_mci *host, struct mmc_ios *ios)
 {
-
-	struct dw_mci_slot *slot = mmc_priv(mmc);
-	struct dw_mci *host = slot->host;
+	struct mmc_host *mmc = host->mmc;
 	u32 ret;
 
 	if (device_property_read_bool(host->dev, "board-is-evb")) {
@@ -142,7 +139,7 @@ MODULE_DEVICE_TABLE(of, dw_mci_starfive_match);
 static int dw_mci_starfive_probe(struct platform_device *pdev)
 {
 	struct gpio_desc *power_gpio;
-	int gpio_wl_reg_on = -1;
+	struct gpio_desc *wl_reg_on;
 	int ret;
 
 	if (device_property_read_bool(&pdev->dev, "board-is-devkits")) {
@@ -154,26 +151,15 @@ static int dw_mci_starfive_probe(struct platform_device *pdev)
 
 		gpiod_set_value_cansleep(power_gpio, 1);
 
-		gpio_wl_reg_on = of_get_named_gpio(pdev->dev.of_node, "gpio_wl_reg_on", 0);
-		if (gpio_wl_reg_on >= 0) {
-			ret = gpio_request(gpio_wl_reg_on, "WL_REG_ON");
-			if (ret < 0) {
-				dev_err(&pdev->dev, "gpio_request(%d) for WL_REG_ON failed %d\n",
-					gpio_wl_reg_on, ret);
-				gpio_wl_reg_on = -1;
-				return -EINVAL;
-			}
-			ret = gpio_direction_output(gpio_wl_reg_on, 0);
+		wl_reg_on = devm_gpiod_get_optional(&pdev->dev, "gpio_wl_reg_on", GPIOD_ASIS);
+		if (!IS_ERR_OR_NULL(wl_reg_on)) {
+			ret = gpiod_direction_output(wl_reg_on, 0);
 			if (ret) {
-				dev_err(&pdev->dev, "WL_REG_ON didn't output high\n");
+				dev_err(&pdev->dev, "WL_REG_ON direction output failed %d\n", ret);
 				return -EIO;
 			}
 			mdelay(10);
-			ret = gpio_direction_output(gpio_wl_reg_on, 1);
-			if (ret) {
-				dev_err(&pdev->dev, "WL_REG_ON didn't output high\n");
-				return -EIO;
-			}
+			gpiod_set_value_cansleep(wl_reg_on, 1);
 			mdelay(10);
 		}
 	}

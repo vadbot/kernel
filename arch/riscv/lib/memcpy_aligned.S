@@ -7,7 +7,7 @@
 #include <asm/asm.h>
 
 /* void *__memcpy_aligned(void *, const void *, size_t) */
-ENTRY(__memcpy_aligned)
+SYM_CODE_START(__memcpy_aligned)
 	move t6, a0  /* Preserve return value */
 
 2:
@@ -79,6 +79,6 @@ ENTRY(__memcpy_aligned)
 	bltu a1, a3, 5b
 6:
 	ret
-END(__memcpy_aligned)
+SYM_CODE_END(__memcpy_aligned)
 SYM_FUNC_ALIAS(__pi_memcpy, __memcpy_aligned)
 SYM_FUNC_ALIAS(__pi___memcpy, __memcpy_aligned)

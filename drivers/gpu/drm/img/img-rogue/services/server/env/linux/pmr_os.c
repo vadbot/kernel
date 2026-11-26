@@ -46,7 +46,10 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <linux/dma-mapping.h>
 #include <linux/version.h>
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 5, 0))
-#include <linux/pfn_t.h>
+/*
+ * pfn_t and its helpers are provided by kernel_config_compatibility.h
+ * (force-included) on 6.x+ kernels where <linux/pfn_t.h> no longer exists.
+ */
 #include <linux/pfn.h>
 #endif
 

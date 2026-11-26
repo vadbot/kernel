@@ -71,7 +71,7 @@ PVR_SERVICES_DEBUG=1
 WINDOW_SYSTEM=nulldrmws
 
 #include $(OUT)/config_kernel.mk
-include $(srctree)/$(src)/config_kernel.mk
+include $(src)/config_kernel.mk
 
 ifneq ($(and $(filter notintermediate, $(.FEATURES)),$(filter-out 4.4,$(MAKE_VERSION))),)
 .NOTINTERMEDIATE:
@@ -98,15 +98,15 @@ bridge_base := $(BRIDGE_SOURCE_ROOT)
 #ccflags-y += -D__linux__ -include $(OUT)/config_kernel.h \
 # -include kernel_config_compatibility.h \
 # -I$(OUT)/include -I$(TOP)/kernel/drivers/staging/imgtec
-ccflags-y += -D__linux__ -include $(srctree)/$(src)/config_kernel.h \
+ccflags-y += -D__linux__ -include $(src)/config_kernel.h \
  -include $(srctree)/drivers/gpu/drm/img/kernel_config_compatibility.h \
  -I$(OUT)/include \
  -I$(srctree)/drivers/gpu/drm/img \
- -I$(srctree)/$(src)/hwdefs/rogue \
- -I$(srctree)/$(src)/hwdefs/rogue/km
+ -I$(src)/hwdefs/rogue \
+ -I$(src)/hwdefs/rogue/km
 
-include $(srctree)/$(src)/services/server/env/linux/Kbuild.mk
-include $(srctree)/$(src)/services/system/rogue/sf_7110/Kbuild.mk
+include $(src)/services/server/env/linux/Kbuild.mk
+include $(src)/services/system/rogue/sf_7110/Kbuild.mk
 
 #include $(INTERNAL_KBUILD_MAKEFILES)
 

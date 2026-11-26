@@ -661,7 +661,8 @@ pvr_buffer_sync_kick_succeeded(struct pvr_buffer_sync_append_data *data)
 	struct dma_resv *resv;
 	int i;
 
-	dma_fence_enable_sw_signaling(&data->update_fence->base);
+	/* 7.3.6: softsignaling is always on (dma_fence_enable_sw_signaling
+	 * removed). */
 
 	for (i = 0; i < data->nr_pmrs; i++) {
 		resv = pmr_reservation_object_get(data->pmrs[i]);

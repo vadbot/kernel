@@ -249,8 +249,9 @@ pvr_sync_finalise_fence(PVRSRV_FENCE fence_fd, void *finalise_data)
 		return PVRSRV_ERROR_INVALID_PARAMS;
 	}
 
-	/* pvr fences can be signalled any time after creation */
-	dma_fence_enable_sw_signaling(&pvr_fence->base);
+	/* pvr fences can be signalled any time after creation
+	 * (7.3.6: softsignaling is always on; dma_fence_enable_sw_signaling
+	 * is gone). */
 
 	fd_install(fence_fd, sync_file->file);
 
@@ -1032,7 +1033,9 @@ static void _dump_sync_point(struct dma_fence *fence,
 	bool signaled = dma_fence_is_signaled(fence);
 	char time[16] = { '\0' };
 
-	fence_ops->timeline_value_str(fence, time, sizeof(time));
+	/* 7.3.6: dma_fence_ops no longer carries timeline_value_str; use the
+	 * numeric seqno. */
+	snprintf(time, sizeof(time), "%u", (unsigned int)fence->seqno);
 
 	PVR_DUMPDEBUG_LOG(dump_debug_printf,
 					  dump_debug_file,

@@ -48,6 +48,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <linux/io.h>
 #include <linux/mm.h>
 #include <linux/slab.h>
+#include <linux/shrinker.h>
 #include <linux/highmem.h>
 #include <linux/mm_types.h>
 #include <linux/vmalloc.h>
@@ -413,7 +414,15 @@ _GetPoolListHead(IMG_UINT32 ui32CPUCacheFlags,
 	return IMG_TRUE;
 }
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 0, 0))
+static struct shrinker *g_sShrinker;
+/* 6.0+: the shrinker is heap-allocated via shrinker_alloc(); g_sShrinker holds
+ * the pointer, so the callbacks compare against it directly. */
+#define G_SSHRINKER_ADDR (g_sShrinker)
+#else
 static struct shrinker g_sShrinker;
+#define G_SSHRINKER_ADDR (&g_sShrinker)
+#endif
 
 /* Returning the number of pages that still reside in the page pool. */
 static unsigned long
@@ -429,7 +438,7 @@ _CountObjectsInPagePool(struct shrinker *psShrinker, struct shrink_control *psSh
 {
 	int remain;
 
-	PVR_ASSERT(psShrinker == &g_sShrinker);
+	PVR_ASSERT(psShrinker == G_SSHRINKER_ADDR);
 	(void)psShrinker;
 	(void)psShrinkControl;
 
@@ -449,7 +458,7 @@ _ScanObjectsInPagePool(struct shrinker *psShrinker, struct shrink_control *psShr
 	unsigned long uNumToScan = psShrinkControl->nr_to_scan;
 	IMG_UINT32 uiPagesFreed;
 
-	PVR_ASSERT(psShrinker == &g_sShrinker);
+	PVR_ASSERT(psShrinker == G_SSHRINKER_ADDR);
 	(void)psShrinker;
 
 	/* In order to avoid possible deadlock use mutex_trylock in place of mutex_lock */
@@ -495,12 +504,14 @@ static struct shrinker g_sShrinker =
 	.seeks = DEFAULT_SEEKS
 };
 #else
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(6, 0, 0))
 static struct shrinker g_sShrinker =
 {
 	.count_objects = _CountObjectsInPagePool,
 	.scan_objects = _ScanObjectsInPagePool,
 	.seeks = DEFAULT_SEEKS
 };
+#endif
 #endif
 
 /* Register the shrinker so Linux can reclaim cached pages */
@@ -511,8 +522,19 @@ void LinuxInitPhysmem(void)
 	g_psLinuxPagePoolCache = kmem_cache_create("pvr-pp", sizeof(LinuxPagePoolEntry), 0, 0, NULL);
 	if (g_psLinuxPagePoolCache)
 	{
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 0, 0))
+		/* 6.0+: heap-allocate the shrinker, wire the callbacks, register. */
+		g_sShrinker = shrinker_alloc(0, "pvr-pp");
+		if (g_sShrinker) {
+			g_sShrinker->count_objects = _CountObjectsInPagePool;
+			g_sShrinker->scan_objects = _ScanObjectsInPagePool;
+			g_sShrinker->seeks = DEFAULT_SEEKS;
+			shrinker_register(g_sShrinker);
+		}
+#else
 		/* Only create the shrinker if we created the cache OK */
 		register_shrinker(&g_sShrinker, "pvr-pp");
+#endif
 	}
 
 	OSAtomicWrite(&g_iPoolCleanTasks, 0);
@@ -561,7 +583,14 @@ void LinuxDeinitPhysmem(void)
 	/* Free the page cache */
 	kmem_cache_destroy(g_psLinuxPagePoolCache);
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 0, 0))
+	/* 6.0+: shrinker_free() unregisters and frees the heap-allocated
+	 * shrinker. */
+	shrinker_free(g_sShrinker);
+	g_sShrinker = NULL;
+#else
 	unregister_shrinker(&g_sShrinker);
+#endif
 	_PagePoolUnlock();
 
 	kmem_cache_destroy(g_psLinuxPageArray);

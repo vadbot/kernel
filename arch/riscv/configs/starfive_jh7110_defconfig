@@ -163,7 +163,12 @@ CONFIG_MICREL_PHY=y
 CONFIG_MICROCHIP_PHY=y
 CONFIG_MICROSEMI_PHY=y
 CONFIG_MOTORCOMM_PHY=y
-CONFIG_IPMS_CAN=y
+# PineTab-V board DTS does not enable any CAN node (can0/can1 stay
+# "disabled"), and ipms_canfd.c was written against the 6.6 CAN API that
+# was restructured upstream (can_priv->data_bittiming moved to
+# data_bittiming_params, can_change_mtu removed). Not ported; the driver
+# is not used by this device.
+# CONFIG_IPMS_CAN is not set
 CONFIG_IWLWIFI=y
 CONFIG_IWLDVM=y
 CONFIG_IWLMVM=y
@@ -217,7 +222,12 @@ CONFIG_VIN_SENSOR_SC2235=y
 CONFIG_VIN_SENSOR_OV4689=y
 CONFIG_VIN_SENSOR_IMX219=y
 CONFIG_VIDEO_STF_VIN=y
-CONFIG_VIDEO_IMX708=y
+# CONFIG_VIDEO_IMX708 is not set
+# NOTE: The Sony IMX708 camera sensor is enabled in the upstream jh7110
+# defconfig but the PineTab-V board DTS (jh7110-pinetab-v.dtsi) wires
+# only the OV5640 (ovti,ov5640) and GC02M2 (galaxycore,gc02m2) sensors;
+# it has no IMX708 node. The driver is written against the 6.6 media API
+# (includes asm/unaligned.h), so it is left disabled here.
 # CONFIG_CXD2880_SPI_DRV is not set
 # CONFIG_MEDIA_TUNER_E4000 is not set
 # CONFIG_MEDIA_TUNER_FC0011 is not set
@@ -362,7 +372,21 @@ CONFIG_VIDEO_IMX708=y
 # CONFIG_DVB_DRX39XYJ is not set
 # CONFIG_DVB_CXD2099 is not set
 # CONFIG_DVB_SP2 is not set
-CONFIG_DRM_I2C_NXP_TDA998X=y
+CONFIG_DRM=y
+# NOTE: Force the DRM client library built-in. CONFIG_DRM_VERISILICON (=y)
+# is the built-in PineTab-V display driver; its bind path calls
+# drm_client_setup(), which lives in drm_client_lib. That symbol resolves to
+# =m by default, and a built-in object cannot link a module symbol, so pin
+# it to =y to keep the display driver built-in.
+CONFIG_DRM_CLIENT_LIB=y
+# CONFIG_DRM_I2C_NXP_TDA998X is not set
+# NOTE: The port-added StarFive TDA998x RGB bridge
+# (drivers/gpu/drm/bridge/tda998x_pin.c) is gated on this symbol and
+# targets the jh7110-evb-uart5-pwm-i2c-tdm / EVB RGB panels. The
+# PineTab-V board DTS uses HDMI + MIPI-DSI output and enables no
+# TDA998x/RGB bridge node (tda988x_pin is status="disabled" in the SoC
+# DTS), so the port-added bridge (written against the 6.6 bridge API)
+# is left disabled here.
 CONFIG_DRM_I2C_NXP_TDA9950=y
 CONFIG_DRM_RADEON=m
 CONFIG_DRM_VIRTIO_GPU=m
@@ -383,8 +407,14 @@ CONFIG_SND_SOC_JH7110_PDM=y
 CONFIG_SND_SOC_JH7110_PWMDAC=y
 CONFIG_SND_SOC_JH7110_SPDIF=y
 CONFIG_SND_SOC_JH7110_TDM=y
-CONFIG_SND_SOC_AC108=y
-CONFIG_SND_SOC_WM8960=y
+# CONFIG_SND_SOC_AC108 is not set
+# CONFIG_SND_SOC_WM8960 is not set
+# NOTE: AC108/WM8960 audio codecs are enabled in the upstream jh7110
+# defconfig but the PineTab-V board DTS (jh7110-pinetab-v.dtsi) wires
+# only the ES8316 codec (everest,es8316) and the HDMI sound card; it
+# references no AC108/WM8960/AC101 node. These drivers target other
+# JH7110 boards (EVB/Star64) and are written against the 6.6 ASoC API,
+# so they are left disabled here.
 CONFIG_SND_SIMPLE_CARD=y
 CONFIG_USB=y
 CONFIG_USB_XHCI_HCD=y
